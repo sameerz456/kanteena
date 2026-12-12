@@ -1,4 +1,7 @@
 import MenuItem from '../models/MenuItem.js';
+import Order from '../models/Order.js';
+import { optimizeDietMealTray } from '../algorithms/knapsackMealOptimizer.js';
+import { getDietSafePairedRecommendations } from '../algorithms/aprioriRecommender.js';
 import { passesHardFilter, rankMeals } from '../algorithms/dietRecommender.js';
 export async function listForRole(user){
   const items=await MenuItem.find({}).sort({category:1,name:1}).lean();
@@ -26,4 +29,14 @@ export async function deleteMenuItem(id){
   const item=await MenuItem.findById(id);
   if(!item) return null;
   item.isAvailable=false; await item.save(); return item;
+}
+
+export async function optimalCombo(user){
+  const items=await MenuItem.find({isAvailable:true}).lean();
+  return optimizeDietMealTray(items,user.dietProfile||{},{maxBudget:user.walletBalance,maxDishes:3});
+}
+export async function pairings(user,menuItemId){
+  const [items,orders]=await Promise.all([MenuItem.find({isAvailable:true}).lean(),Order.find({}).select('status items').lean()]);
+  const pairings=getDietSafePairedRecommendations({cartMenuItemIds:[menuItemId],historicalOrders:orders,menuItems:items,dietProfile:user.dietProfile||{},minSupport:0.1,minConfidence:0.3});
+  return {pairings};
 }

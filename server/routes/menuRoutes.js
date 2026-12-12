@@ -8,6 +8,8 @@ const r=Router();
 r.use(requireAuth);
 r.get('/',c.listMenu);
 r.get('/recommendations',requireRole('patient'),c.recommendations);
+r.get('/optimal-combo',requireRole('patient'),c.optimalCombo);
+r.get('/pairings/:menuItemId',requireRole('patient'),c.pairings);
 r.post('/',requireRole('admin'),validate(createMenuSchema),c.createMenu);
 r.patch('/:id',requireRole('admin'),validate(updateMenuSchema),c.updateMenu);
 r.delete('/:id',requireRole('admin'),c.deleteMenu);

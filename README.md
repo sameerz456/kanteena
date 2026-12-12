@@ -48,7 +48,8 @@ Login locks for 15 minutes after 5 failed attempts (HTTP 423 `ACCOUNT_LOCKED`).
 
 1. **Dynamic Min-Heap Priority Queue** — `P = W_role + T_prep − 1.5·T_wait` (lower = more urgent). Medication patient 10, doctor 20, ward patient 30, visitor 50. Aging makes starvation impossible: any ticket eventually surfaces.
 2. **Hard Filter + Cosine Similarity Recommender** — unsafe dishes (allergen, texture, restricted tag, sugar/sodium/calorie caps) are eliminated first and shown locked with a reason; survivors are ranked by cosine similarity between the doctor's target nutrition vector and each dish vector.
-3. **Dijkstra Ward Router** — shortest paths through the hospital corridor graph (`server/config/hospitalGraph.js`, symmetry-checked at load) plus greedy nearest-neighbor multi-stop sequencing for delivery runners.
+3. **0/1 Knapsack DP** — optimal safe meal tray within sugar/sodium/calorie caps + wallet (`knapsackMealOptimizer.js`).
+4. **Apriori Association Rules** — diet-safe frequently paired dishes from order history (`aprioriRecommender.js`). KDS queue is Shortest Job First with Aging in a min-heap; Ready deliveries are batch-grouped by ward/bed.
 
 ## API endpoints (base `/api`, Bearer JWT except login/refresh)
 
@@ -72,7 +73,8 @@ Login locks for 15 minutes after 5 failed attempts (HTTP 423 `ACCOUNT_LOCKED`).
 | POST | `/wallet/checkout` | patient, doctor (sandbox eSewa/Khalti) |
 | GET | `/wallet/transactions`, `/wallet/statement` | own / patient |
 | GET | `/wallet/audit/:userId` | admin (hash-chain verification) |
-| GET | `/kds/queue`, `/kds/route` | kitchen, admin |
+| GET | `/menu/optimal-combo`, `/menu/pairings/:menuItemId` | patient |
+| GET | `/kds/queue` | kitchen, admin, doctor |
 | GET | `/admin/users` | admin (for top-up/audit selection) |
 
 Errors are `{ error, code }`. Key codes: `DIET_VIOLATION` 403, `INSUFFICIENT_FUNDS` 402, `OUT_OF_STOCK` 409, `INVALID_STATUS_TRANSITION` 400, `ACCOUNT_LOCKED` 423.
@@ -89,11 +91,11 @@ Events: `kds:ticket-created`, `kds:ticket-updated` (kitchen), `order:created`, `
 ```
 medibite-kds/
 ├── server/
-│   ├── algorithms/    priorityQueue, dietRecommender, wardRouter (pure)
-│   ├── config/        db, env, hospitalGraph
+│   ├── algorithms/    priorityQueue (SJF+aging), dietRecommender, knapsackMealOptimizer, aprioriRecommender (pure)
+│   ├── config/        db, env, cors
 │   ├── constants/     roles, orderStatus, errorCodes
 │   ├── controllers/   thin HTTP handlers
-│   ├── services/      business logic (auth, order, dietGuard, menu, wallet, doctor, routing)
+│   ├── services/      business logic (auth, order, dietGuard, menu, wallet, doctor)
 │   ├── middleware/    auth, role, validate (zod), rateLimit, error
 │   ├── models/        User, MenuItem, Order, WalletTransaction (hash-chained ledger)
 │   ├── routes/        auth, menu, order, doctor, wallet, kds, admin

@@ -5,10 +5,10 @@ import User from '../models/User.js';
 import WalletTransaction from '../models/WalletTransaction.js';
 import { retryOnConflict } from '../utils/retryOnConflict.js';
 import { runInTransaction } from '../utils/dbTransaction.js';
-import { buildKdsQueue } from '../algorithms/priorityQueue.js';
+import { buildKdsBoardState, calculatePriorityScore } from '../algorithms/priorityQueue.js';
 import { assertDishAllowed } from './dietGuard.js';
 import { VALID_TRANSITIONS } from '../constants/orderStatus.js';
-import { HOSPITAL_GRAPH } from '../config/hospitalGraph.js';
+const DELIVERY_DESTINATIONS=new Set(['COUNTER_PICKUP','EMERGENCY_ER','OPD_WING','WARD_A','WARD_B','DIAGNOSTICS_LAB','MATERNITY_WARD','ICU_WING','SURGICAL_WARD','DOCTOR_CABIN_1','DOCTOR_CABIN_2']);
 import { httpError } from '../constants/errorCodes.js';
 import { emitTo } from '../sockets/kdsSocket.js';
 
@@ -35,8 +35,8 @@ export async function placeOrder({user,orderType,destinationNode,items,idempoten
     if(existing) return {order:existing,existing:true};
   }
   if(orderType==='delivery'){
-    if(!destinationNode || !HOSPITAL_GRAPH[destinationNode])
-      throw httpError(400,'VALIDATION_ERROR','destinationNode must be a valid hospital graph node for delivery');
+    if(!destinationNode || !DELIVERY_DESTINATIONS.has(destinationNode))
+      throw httpError(400,'VALIDATION_ERROR','destinationNode must be a valid ward destination for delivery');
   }
   const menuItems=await MenuItem.find({_id:trusted({$in:items.map(i=>i.menuItemId)})});
   const menuMap=new Map(menuItems.map(m=>[String(m._id),m]));
@@ -163,8 +163,14 @@ export async function updateOrderStatus({user,orderId,nextStatus}){
 }
 export async function listKitchenQueue(){
   const orders=await Order.find({status:trusted({$in:['Queued','Preparing','DietVerified','Ready','OutForDelivery']})}).lean();
-  return buildKdsQueue(orders).map(entry=>({
-    ...entry.order,priorityScore:Number(entry.priorityScore.toFixed(2)),
-    waitMinutes:Number(Math.max(0,(Date.now()-new Date(entry.createdAt).getTime())/60000).toFixed(1))
-  }));
+  const now=Date.now();
+  const {activeQueue,wardDeliveryGroups}=buildKdsBoardState(orders,now);
+  const decorate=(o)=>({...o,priorityScore:calculatePriorityScore(o,now),waitMinutes:Number(Math.max(0,(now-new Date(o.createdAt).getTime())/60000).toFixed(1))});
+  const ready=orders.filter(o=>['Ready','OutForDelivery'].includes(o.status));
+  const groups={};
+  for(const [ward,list] of Object.entries(wardDeliveryGroups)){
+    groups[ward]=list.map(decorate);
+    for(const o of list){ const key=`${ward} — ${o.bedLabel||'Bed'}`; groups[key]=groups[key]||[]; }
+  }
+  return {queue:[...activeQueue.map(decorate),...ready.map(decorate)],wardDeliveryGroups:groups};
 }

@@ -19,7 +19,7 @@ export default function PatientPortal(){
   const [orders,setOrders]=useState([]); const [statement,setStatement]=useState(null);
   const [cart,setCart]=useState([]); const [loading,setLoading]=useState(true);
   const [placing,setPlacing]=useState(false); const [topUpOpen,setTopUpOpen]=useState(false);
-  const [msg,setMsg]=useState('');
+  const [msg,setMsg]=useState(''); const [tray,setTray]=useState(null); const [pairings,setPairings]=useState([]);
   const load=useCallback(async()=>{
     try{
       const [m,r,o,s]=await Promise.all([menuService.list(),menuService.recommendations().catch(()=>({data:{recommended:[]}})),orderService.list(),walletService.statement().catch(()=>({data:null}))]);
@@ -45,6 +45,9 @@ export default function PatientPortal(){
       setCart([]); setMsg('Order placed! Watch live status below.'); await load(); await refreshMe();
     }catch(e){ setMsg(errMsg(e)); } finally{ setPlacing(false); }
   };
+  const generateTray=async()=>{ try{ const r=await menuService.optimalCombo(); setTray(r.data);
+    if(r.data.selectedDishes?.[0]){ const p=await menuService.pairings(r.data.selectedDishes[0]._id); setPairings(p.data.pairings||[]); }
+  }catch(e){ setMsg(errMsg(e)); } };
   const topUp=async(data)=>{
     try{ await walletService.checkout(data); setMsg(`Wallet topped up ₹${data.amount} via ${data.channel==='khalti_sandbox'?'Khalti':'eSewa'} (demo).`); await load(); await refreshMe(); return true; }
     catch(e){ setMsg(errMsg(e)); return false; }
@@ -59,6 +62,17 @@ export default function PatientPortal(){
       <div className="lg:col-span-2 space-y-5">
         <section><h2 className="font-bold text-lg mb-3">Menu — recommended first, restricted locked</h2>
         <DietFilteredMenu items={items} recommended={recommended} onAdd={add}/></section>
+        <section className="card"><h2 className="font-bold text-lg mb-2">Optimal Diet Tray (0/1 Knapsack)</h2>
+        <button className="btn-primary" onClick={generateTray}>Generate Optimal Diet Tray</button>
+        {tray && <div className="mt-3 text-sm space-y-1">
+          <p><b>{tray.selectedDishes.map(d=>d.name).join(' + ')||'No safe tray within caps/wallet'}</b></p>
+          <p>Protein {tray.totals.protein}g · Sugar {tray.totals.sugar}g · Sodium {tray.totals.sodium}mg · ₹{tray.totals.price} · Utility {tray.clinicalUtilityScore}</p>
+          {!!tray.selectedDishes.length && <button className="btn-ghost" onClick={()=>tray.selectedDishes.forEach(add)}>Add tray to cart</button>}
+        </div>}
+        <h3 className="font-bold mt-4 mb-1">Frequently Ordered Safe Pairings (Apriori)</h3>
+        {pairings.length ? <ul className="text-sm space-y-1">{pairings.map(p=><li key={p.dish._id}>{p.dish.name} — confidence {(p.confidence*100).toFixed(0)}%, support {(p.support*100).toFixed(0)}% <button className="btn-ghost px-2 py-0" onClick={()=>add(p.dish)}>Add</button></li>)}</ul>
+          : <p className="text-sm text-slate-500">Generate a tray to mine diet-safe pairings from order history.</p>}
+        </section>
         <section><h2 className="font-bold text-lg mb-3">My orders (live)</h2><OrderTracker orders={orders}/></section>
       </div>
       <div className="space-y-5"><CartDrawer cart={cart} setCart={setCart} onCheckout={checkout} placing={placing}/>
