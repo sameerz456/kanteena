@@ -8,3 +8,8 @@ export const dietProfileSchema=z.object({
   clinicalNotes:z.string().max(500).optional()
 }).strict();
 export const approvalSchema=z.object({decision:z.enum(['approve','reject']),reason:z.string().max(500).optional()}).strict();
+export const createPatientSchema=z.object({
+  fullName:z.string().trim().min(2).max(100), admissionId:z.string().trim().min(3).max(50),
+  wardNode:z.string().trim().min(2).max(50), bedNumber:z.string().trim().min(1).max(20),
+  pin:z.string().regex(/^\d{4,6}$/)
+}).strict();

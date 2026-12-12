@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate,Navigate } from 'react-router-dom';
+import { useNavigate,Navigate,Link } from 'react-router-dom';
 import { UtensilsCrossed } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.js';
 import { errMsg } from '../services/api.js';
@@ -22,5 +22,6 @@ export default function LoginPage(){
         {error && <div className="bg-red-50 text-red-700 rounded-xl px-3 py-2 text-sm">{error}</div>}
         <button disabled={busy} className="btn-primary w-full">{busy?'Signing in…':'Sign in'}</button>
       </form>
+      <p className="text-sm text-center">New here? <Link className="text-brand-600 font-semibold" to="/signup">Create account</Link></p>
     </div></div>);
 }

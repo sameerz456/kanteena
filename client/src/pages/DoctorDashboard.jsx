@@ -22,13 +22,27 @@ export default function DoctorDashboard(){
   useEffect(()=>{ if(!socket) return; socket.on('approval:pending',load); return ()=>socket.off('approval:pending',load); },[socket,load]);
   useEffect(()=>{ if(selected) doctorService.intake(selected._id).then(r=>setIntake(r.data)).catch(()=>setIntake(null)); },[selected?._id,approvals.length]);
   const saveDiet=async(id,data)=>{ try{ await doctorService.assignDiet(id,data); setMsg('Diet profile saved.'); await load(); }catch(e){ setMsg(errMsg(e)); } };
+  const [showRegister,setShowRegister]=useState(false);
+  const [reg,setReg]=useState({fullName:'',admissionId:'',wardNode:'WARD_B',bedNumber:'',pin:''});
+  const registerPatient=async(e)=>{ e.preventDefault();
+    try{ await doctorService.createPatient(reg); setMsg('Patient account created and assigned to you.'); setShowRegister(false); await load(); }
+    catch(err){ setMsg(errMsg(err)); } };
   const decide=async(id,decision)=>{ try{ await doctorService.decide(id,decision); setMsg(`Order ${decision==='approve'?'approved — sent to kitchen':'rejected and refunded'}.`); await load(); }catch(e){ setMsg(errMsg(e)); } };
   return (<DoctorLayout>
     {msg && <div className="card mb-4 !py-3 text-sm">{msg}</div>}
     <div className="grid lg:grid-cols-3 gap-5 items-start">
-      <div><h2 className="font-bold mb-3">My patients</h2><PatientList patients={patients} selected={selected} onSelect={setSelected}/></div>
+      <div><div className="flex items-center justify-between mb-3"><h2 className="font-bold">My patients</h2><button className="btn-primary text-sm" onClick={()=>setShowRegister(true)}>Register New Patient</button></div><PatientList patients={patients} selected={selected} onSelect={setSelected}/></div>
       <div className="space-y-5"><DietProfileForm patient={selected} onSave={saveDiet}/><IntakeHistoryModal intake={intake}/></div>
       <ApprovalQueue approvals={approvals} onDecide={decide}/>
     </div>
+    {showRegister && (<div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+      <form onSubmit={registerPatient} className="card max-w-md w-full space-y-3">
+        <h3 className="font-bold text-lg">Register New Patient</h3>
+        {['fullName','admissionId','wardNode','bedNumber','pin'].map(k=>(
+          <label key={k}><span className="label">{k==='pin'?'PIN (4–6 digits)':k}</span>
+          <input required type={k==='pin'?'password':'text'} className="input" value={reg[k]} onChange={e=>setReg({...reg,[k]:e.target.value})}/></label>))}
+        <div className="flex gap-2"><button className="btn-primary flex-1">Create patient</button>
+        <button type="button" className="btn-ghost flex-1" onClick={()=>setShowRegister(false)}>Cancel</button></div>
+      </form></div>)}
   </DoctorLayout>);
 }

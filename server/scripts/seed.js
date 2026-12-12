@@ -18,7 +18,7 @@ function check(name,cond){ total++; if(cond){passed++;console.log('✅',name);}e
 await connectDB();
 await Promise.all([User.deleteMany({}),MenuItem.deleteMany({}),Order.deleteMany({}),WalletTransaction.deleteMany({})]);
 
-const doctor=await User.create({name:'Dr. Anisha Sharma',role:'doctor',loginIdentifier:'DOC-101',staffId:'DOC-101',email:'doctor@medibite.local',password:PW,walletBalance:1500,wardNode:'DOCTOR_CABIN_1'});
+const doctor=await User.create({name:'Dr. Anisha Sharma',role:'doctor',loginIdentifier:'DOC-101',staffId:'DOC-101',email:'doctor@medibite.local',specialization:'Internal Medicine',password:PW,walletBalance:1500,wardNode:'DOCTOR_CABIN_1'});
 const kitchen=await User.create({name:'Kitchen Team',role:'kitchen',loginIdentifier:'KIT-01',staffId:'KIT-01',password:PW,walletBalance:0,wardNode:'KITCHEN'});
 const admin=await User.create({name:'Canteen Admin',role:'admin',loginIdentifier:'ADM-01',staffId:'ADM-01',password:PW,walletBalance:0,wardNode:'COUNTER_PICKUP'});
 const diabeticDiet={dietType:'Diabetic / Low-Sugar',restrictions:['high_sugar','fried'],forbiddenAllergens:['peanuts'],allowedTextures:['soft','regular'],maxSugar:6,maxSodium:600,maxCalories:600,targetVector:{calories:400,protein:28,sugar:3,sodium:350}};

@@ -50,3 +50,25 @@ export async function logout(user,res,authPayload){
   if(res) res.clearCookie('refreshToken',{httpOnly:true,sameSite:'strict',secure:env.nodeEnv==='production',path:'/api/auth'});
   return {success:true};
 }
+export async function listDoctors(){
+  const doctors=await User.find({role:'doctor',isActive:true}).sort({name:1}).lean();
+  return doctors.map(d=>({_id:d._id,fullName:d.name,specialization:d.specialization||'General'}));
+}
+export async function signup(data,res){
+  if(data.role==='patient'){
+    const doctor=await User.findById(data.assignedDoctorId);
+    if(!doctor || doctor.role!=='doctor' || !doctor.isActive) throw httpError(400,'VALIDATION_ERROR','Assigned doctor not found');
+    if(await User.findByLoginIdentifier(data.admissionId)) throw httpError(409,'CONFLICT','Admission ID already registered');
+    const user=new User({name:data.fullName,role:'patient',loginIdentifier:data.admissionId,admissionId:data.admissionId,
+      password:data.pin,wardNode:data.wardNode,bedLabel:'Bed '+data.bedNumber,assignedDoctorId:doctor._id,walletBalance:0});
+    await user.save();
+    const {accessToken}=await issueTokens(user,res);
+    return {user:user.toJSON(),accessToken};
+  }
+  if(await User.findByLoginIdentifier(data.staffId)) throw httpError(409,'CONFLICT','Staff ID already registered');
+  const user=new User({name:data.fullName,role:data.role,loginIdentifier:data.staffId,staffId:data.staffId,
+    email:data.email,specialization:data.specialization,password:data.password,walletBalance:0});
+  await user.save();
+  const {accessToken}=await issueTokens(user,res);
+  return {user:user.toJSON(),accessToken};
+}
