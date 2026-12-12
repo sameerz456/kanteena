@@ -46,8 +46,8 @@ export default function PatientPortal(){
     }catch(e){ setMsg(errMsg(e)); } finally{ setPlacing(false); }
   };
   const topUp=async(data)=>{
-    try{ await walletService.checkout(data); setTopUpOpen(false); setMsg('Wallet topped up.'); await load(); await refreshMe(); }
-    catch(e){ setMsg(errMsg(e)); }
+    try{ await walletService.checkout(data); setMsg(`Wallet topped up ₹${data.amount} via ${data.channel==='khalti_sandbox'?'Khalti':'eSewa'} (demo).`); await load(); await refreshMe(); return true; }
+    catch(e){ setMsg(errMsg(e)); return false; }
   };
   return (<PatientLayout>
     {user?.dietProfile && <div className="card mb-5 flex flex-wrap justify-between gap-3">
