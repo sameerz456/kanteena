@@ -1,9 +1,10 @@
 import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
+import { corsOptions } from '../config/cors.js';
 let io=null;
 export function initSocket(httpServer){
-  io=new Server(httpServer,{cors:{origin:env.clientUrl,credentials:true}});
+  io=new Server(httpServer,{cors:corsOptions});
   io.use((socket,next)=>{
     try{
       const token=socket.handshake.auth?.token;
