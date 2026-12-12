@@ -107,11 +107,11 @@ export default function HospitalRouteMap({ route }) {
       <div className="relative rounded-xl overflow-hidden border border-slate-300 bg-[#e8f0e8]">
         <div className="absolute z-10 top-3 left-3 right-16 sm:right-auto sm:w-80 bg-white rounded-full shadow-lg flex items-center px-4 py-2 gap-2">
           <span aria-hidden>🔍</span>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search hospital: Ward B, ICU, Pharmacy…"
+          <input value={query} onChange={(e) => { setQuery(e.target.value); setDestination(null); }} placeholder="Search hospital: Ward B, ICU, Pharmacy…"
             className="outline-none text-sm w-full bg-transparent" aria-label="Search hospital destination" />
           {destination && <button className="text-slate-500" onClick={() => { setDestination(null); setQuery(''); }}>✕</button>}
         </div>
-        {query && (
+        {query && !destination && (
           <div className="absolute z-10 top-14 left-3 w-80 max-w-[calc(100%-1.5rem)] bg-white rounded-xl shadow-lg overflow-hidden">
             {suggestions.length ? suggestions.map((id) => (
               <button key={id} className="block w-full text-left px-4 py-2 text-sm hover:bg-slate-100"
