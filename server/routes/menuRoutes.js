@@ -1,0 +1,14 @@
+import { Router } from 'express';
+import * as c from '../controllers/menuController.js';
+import { requireAuth } from '../middleware/authMiddleware.js';
+import { requireRole } from '../middleware/roleMiddleware.js';
+import { validate } from '../middleware/validate.js';
+import { createMenuSchema, updateMenuSchema } from '../validators/menu.schema.js';
+const r=Router();
+r.use(requireAuth);
+r.get('/',c.listMenu);
+r.get('/recommendations',requireRole('patient'),c.recommendations);
+r.post('/',requireRole('admin'),validate(createMenuSchema),c.createMenu);
+r.patch('/:id',requireRole('admin'),validate(updateMenuSchema),c.updateMenu);
+r.delete('/:id',requireRole('admin'),c.deleteMenu);
+export default r;

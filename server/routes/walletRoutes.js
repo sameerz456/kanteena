@@ -1,0 +1,14 @@
+import { Router } from 'express';
+import * as c from '../controllers/walletController.js';
+import { requireAuth } from '../middleware/authMiddleware.js';
+import { requireRole } from '../middleware/roleMiddleware.js';
+import { validate } from '../middleware/validate.js';
+import { topupSchema, checkoutSchema } from '../validators/wallet.schema.js';
+const r=Router();
+r.use(requireAuth);
+r.post('/topup',requireRole('admin'),validate(topupSchema),c.topup);
+r.post('/checkout',requireRole('patient','doctor'),validate(checkoutSchema),c.checkout);
+r.get('/transactions',c.transactions);
+r.get('/statement',requireRole('patient'),c.statement);
+r.get('/audit/:userId',requireRole('admin'),c.audit);
+export default r;

@@ -1,0 +1,13 @@
+import { Router } from 'express';
+import * as c from '../controllers/orderController.js';
+import { requireAuth } from '../middleware/authMiddleware.js';
+import { requireRole } from '../middleware/roleMiddleware.js';
+import { validate } from '../middleware/validate.js';
+import { createOrderSchema, updateStatusSchema } from '../validators/order.schema.js';
+const r=Router();
+r.use(requireAuth);
+r.post('/',requireRole('patient','doctor','admin'),validate(createOrderSchema),c.createOrder);
+r.get('/',c.listOrders);
+r.get('/:id',c.getOrder);
+r.patch('/:id/status',requireRole('kitchen','admin'),validate(updateStatusSchema),c.updateStatus);
+export default r;

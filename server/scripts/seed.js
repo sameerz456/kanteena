@@ -1,0 +1,66 @@
+import dotenv from 'dotenv';
+dotenv.config();
+import mongoose from 'mongoose';
+import { connectDB, disconnectDB } from '../config/db.js';
+import User from '../models/User.js';
+import MenuItem from '../models/MenuItem.js';
+import Order from '../models/Order.js';
+import WalletTransaction from '../models/WalletTransaction.js';
+import { passesHardFilter, rankMeals } from '../algorithms/dietRecommender.js';
+
+const PW=process.env.DEMO_SEED_PASSWORD||'password123';
+const PIN=process.env.DEMO_SEED_PIN||'1234';
+let passed=0,total=0;
+function check(name,cond){ total++; if(cond){passed++;console.log('✅',name);}else console.log('❌',name); }
+
+await connectDB();
+await Promise.all([User.deleteMany({}),MenuItem.deleteMany({}),Order.deleteMany({}),WalletTransaction.deleteMany({})]);
+
+const doctor=await User.create({name:'Dr. Anisha Sharma',role:'doctor',loginIdentifier:'DOC-101',staffId:'DOC-101',email:'doctor@medibite.local',password:PW,walletBalance:1500,wardNode:'DOCTOR_CABIN_1'});
+const kitchen=await User.create({name:'Kitchen Team',role:'kitchen',loginIdentifier:'KIT-01',staffId:'KIT-01',password:PW,walletBalance:0,wardNode:'KITCHEN'});
+const admin=await User.create({name:'Canteen Admin',role:'admin',loginIdentifier:'ADM-01',staffId:'ADM-01',password:PW,walletBalance:0,wardNode:'COUNTER_PICKUP'});
+const diabeticDiet={dietType:'Diabetic / Low-Sugar',restrictions:['high_sugar','fried'],forbiddenAllergens:['peanuts'],allowedTextures:['soft','regular'],maxSugar:6,maxSodium:600,maxCalories:600,targetVector:{calories:400,protein:28,sugar:3,sodium:350}};
+const postOpDiet={dietType:'Liquid / Soft Post-Op',restrictions:['fried','spicy'],forbiddenAllergens:[],allowedTextures:['liquid','soft'],maxSugar:20,maxSodium:800,maxCalories:500,targetVector:{calories:250,protein:15,sugar:5,sodium:300}};
+const ramesh=await User.create({name:'Ramesh Kumar',role:'patient',loginIdentifier:'ADM-2026-01',admissionId:'ADM-2026-01',password:PIN,walletBalance:2000,wardNode:'WARD_B',bedLabel:'Bed 12',isMedicationScheduledMeal:true,assignedDoctorId:doctor._id,dietProfile:diabeticDiet});
+const sita=await User.create({name:'Sita Devi',role:'patient',loginIdentifier:'ADM-2026-02',admissionId:'ADM-2026-02',password:PIN,walletBalance:1200,wardNode:'ICU_WING',bedLabel:'ICU-04',assignedDoctorId:doctor._id,dietProfile:postOpDiet});
+
+const menuData=[
+ {name:'Steamed Khichdi',description:'Soft rice-lentil khichdi, diabetic friendly',category:'Therapeutic / Diet',price:180,prepTimeMins:12,stockCount:40,texture:'soft',nutritionVector:{calories:380,protein:30,sugar:2,sodium:280},tags:['diabetic_friendly','low_sodium'],allergens:[]},
+ {name:'Clear Broth',description:'Light clear vegetable broth',category:'Therapeutic / Diet',price:90,prepTimeMins:6,stockCount:50,texture:'liquid',nutritionVector:{calories:190,protein:12,sugar:3,sodium:210},tags:['diabetic_friendly','low_sodium'],allergens:[]},
+ {name:'Oats Porridge',description:'Warm oats porridge with milk',category:'Breakfast',price:120,prepTimeMins:8,stockCount:35,texture:'soft',nutritionVector:{calories:310,protein:14,sugar:5,sodium:180},tags:['high_protein'],allergens:['dairy']},
+ {name:'Paneer Butter Masala',description:'Rich paneer curry with naan',category:'Main Course',price:260,prepTimeMins:18,stockCount:25,texture:'regular',nutritionVector:{calories:620,protein:28,sugar:9,sodium:780},tags:['spicy'],allergens:['dairy']},
+ {name:'Gulab Jamun',description:'Sweet gulab jamun (2 pc)',category:'Snacks',price:110,prepTimeMins:5,stockCount:60,texture:'soft',nutritionVector:{calories:350,protein:4,sugar:38,sodium:110},tags:['high_sugar','fried'],allergens:['dairy','gluten']},
+ {name:'Veg Chowmein',description:'Stir-fried noodles with vegetables',category:'Main Course',price:200,prepTimeMins:14,stockCount:30,texture:'regular',nutritionVector:{calories:540,protein:16,sugar:7,sodium:920},tags:['fried','spicy'],allergens:['gluten']}
+];
+const menu=await MenuItem.insertMany(menuData);
+const khichdi=menu[0], jamun=menu[4];
+
+// Genesis wallet entries (balance already set on user)
+for(const [user,amount] of [[doctor,1500],[ramesh,2000],[sita,1200]]){
+  await WalletTransaction.recordTransaction({userId:user._id,type:'topup',amount,balanceAfter:amount,paymentChannel:'seed_genesis',remarks:'Genesis balance'});
+}
+// 1 debit test: Ramesh 2000 -> 1820 (khichdi 180) — then restore balance note in README; keep debit to match spec appendix
+const debited=await User.atomicDebitWallet(ramesh._id,180,null);
+await WalletTransaction.recordTransaction({userId:ramesh._id,type:'debit',amount:180,balanceAfter:debited.walletBalance,paymentChannel:'wallet_checkout',remarks:'Seed debit test — Steamed Khichdi'});
+
+// 13-point verification
+check('5 users seeded',(await User.countDocuments())===5);
+check('6 menu items seeded',(await MenuItem.countDocuments())===6);
+check('Doctor DOC-101 exists',Boolean(await User.findByLoginIdentifier('DOC-101')));
+check('Diabetic patient exists with maxSugar 6',ramesh.dietProfile.maxSugar===6);
+check('Gulab Jamun locked for diabetic',passesHardFilter(diabeticDiet,jamun.toObject()).pass===false);
+check('Khichdi passes hard filter',passesHardFilter(diabeticDiet,khichdi.toObject()).pass===true);
+const ranked=rankMeals(diabeticDiet,menu.map(m=>m.toObject()));
+check('Khichdi ranked #1 recommended',ranked.safe[0]?.item.name==='Steamed Khichdi');
+check('Khichdi recommendation score >= 0.8',ranked.safe[0]?.score>=0.8);
+check('Ramesh balance 1820 after debit test',debited.walletBalance===1820);
+const chain=await WalletTransaction.verifyUserChain(ramesh._id);
+check('Ramesh wallet hash chain valid',chain.valid===true);
+check('Password hash not in toJSON',!('password' in ramesh.toJSON()));
+check('Medication-scheduled flag set',ramesh.isMedicationScheduledMeal===true);
+check('Post-op patient liquid/soft only',sita.dietProfile.allowedTextures.join(',')==='liquid,soft');
+
+console.log(`\nSeed verification: ${passed}/${total} passed`);
+console.log('Demo logins: DOC-101/'+PW+' | KIT-01/'+PW+' | ADM-01/'+PW+' | ADM-2026-01/'+PIN+' | ADM-2026-02/'+PIN);
+await disconnectDB();
+if(passed!==total) process.exit(1);

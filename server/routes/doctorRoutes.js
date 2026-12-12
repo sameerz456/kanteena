@@ -1,0 +1,14 @@
+import { Router } from 'express';
+import * as c from '../controllers/doctorController.js';
+import { requireAuth } from '../middleware/authMiddleware.js';
+import { requireRole } from '../middleware/roleMiddleware.js';
+import { validate } from '../middleware/validate.js';
+import { dietProfileSchema, approvalSchema } from '../validators/doctor.schema.js';
+const r=Router();
+r.use(requireAuth,requireRole('doctor'));
+r.get('/patients',c.patients);
+r.post('/diet/:patientId',validate(dietProfileSchema),c.assignDiet);
+r.get('/approvals',c.approvals);
+r.patch('/approvals/:orderId',validate(approvalSchema),c.decide);
+r.get('/intake/:patientId',c.intake);
+export default r;
