@@ -156,6 +156,26 @@ export default function HospitalRouteMap({ route }) {
           );
         })}
 
+        {/* Beds in wards / ICU */}
+        {[[70, 130], [150, 130], [70, 195], [150, 195], [705, 145], [790, 145], [705, 215], [790, 215], [480, 80], [560, 80]].map(([x, y], i) => (
+          <g key={i} opacity="0.55">
+            <rect x={x} y={y} width="42" height="18" rx="4" fill="#ffffff" stroke="#64748b" />
+            <rect x={x} y={y} width="12" height="18" rx="4" fill="#bfdbfe" stroke="#64748b" />
+          </g>
+        ))}
+
+        {/* North arrow + scale bar + legend */}
+        <g>
+          <circle cx="875" cy="70" r="20" fill="#ffffff" stroke="#94a3b8" />
+          <path d="M875 54 L883 78 L875 72 L867 78 Z" fill="#dc2626" />
+          <text x="875" y="50" textAnchor="middle" fontSize="12" fontWeight="800" fill="#0f172a">N</text>
+          <rect x="35" y="540" width="60" height="7" fill="#0f172a" />
+          <rect x="95" y="540" width="60" height="7" fill="#ffffff" stroke="#0f172a" />
+          <text x="35" y="535" fontSize="10" fill="#475569">0</text>
+          <text x="88" y="535" fontSize="10" fill="#475569">10m</text>
+          <text x="148" y="535" fontSize="10" fill="#475569">20m</text>
+        </g>
+
         {/* Entrance */}
         <rect x="415" y="545" width="90" height="12" fill="#16a34a" />
         <text x="460" y="540" textAnchor="middle" fontSize="11" fontWeight="700" fill="#166534">MAIN ENTRANCE · मुख्य ढोका</text>
