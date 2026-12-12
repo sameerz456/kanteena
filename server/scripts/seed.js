@@ -8,6 +8,8 @@ import Order from '../models/Order.js';
 import WalletTransaction from '../models/WalletTransaction.js';
 import { passesHardFilter, rankMeals } from '../algorithms/dietRecommender.js';
 
+if(process.env.NODE_ENV==='production' && !process.argv.includes('--force-prod')){ console.error('Refusing to seed in production without --force-prod'); process.exit(1); }
+if(process.env.NODE_ENV==='production' && (!process.env.DEMO_SEED_PASSWORD || !process.env.DEMO_SEED_PIN)){ console.error('Production seed requires DEMO_SEED_PASSWORD and DEMO_SEED_PIN env vars'); process.exit(1); }
 const PW=process.env.DEMO_SEED_PASSWORD||'password123';
 const PIN=process.env.DEMO_SEED_PIN||'1234';
 let passed=0,total=0;
@@ -61,6 +63,6 @@ check('Medication-scheduled flag set',ramesh.isMedicationScheduledMeal===true);
 check('Post-op patient liquid/soft only',sita.dietProfile.allowedTextures.join(',')==='liquid,soft');
 
 console.log(`\nSeed verification: ${passed}/${total} passed`);
-console.log('Demo logins: DOC-101/'+PW+' | KIT-01/'+PW+' | ADM-01/'+PW+' | ADM-2026-01/'+PIN+' | ADM-2026-02/'+PIN);
+if(process.env.NODE_ENV!=='production') console.log('Demo logins: DOC-101/'+PW+' | KIT-01/'+PW+' | ADM-01/'+PW+' | ADM-2026-01/'+PIN+' | ADM-2026-02/'+PIN);
 await disconnectDB();
 if(passed!==total) process.exit(1);

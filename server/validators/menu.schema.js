@@ -1,5 +1,5 @@
 import { z } from 'zod';
-const nutrition=z.object({calories:z.number().min(0),protein:z.number().min(0),sugar:z.number().min(0),sodium:z.number().min(0)});
+const nutrition=z.object({calories:z.number().min(0),protein:z.number().min(0),sugar:z.number().min(0),sodium:z.number().min(0)}).strict();
 export const createMenuSchema=z.object({
   name:z.string().trim().min(2).max(100), description:z.string().max(500).optional().default(''),
   category:z.enum(['Breakfast','Main Course','Therapeutic / Diet','Beverages','Snacks']),
@@ -7,5 +7,5 @@ export const createMenuSchema=z.object({
   texture:z.enum(['liquid','soft','regular']), nutritionVector:nutrition,
   tags:z.array(z.string()).default([]), allergens:z.array(z.string()).default([]),
   isAvailable:z.boolean().optional()
-});
-export const updateMenuSchema=createMenuSchema.partial();
+}).strict();
+export const updateMenuSchema=createMenuSchema.partial().strict();

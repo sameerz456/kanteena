@@ -4,9 +4,10 @@ import User from '../models/User.js';
 import { env } from '../config/env.js';
 import { httpError } from '../constants/errorCodes.js';
 import { hmacHash } from '../utils/encryption.js';
+import { revokeToken } from '../utils/tokenDenylist.js';
 
 export function signAccessToken(user){
-  return jwt.sign({sub:String(user._id),role:user.role,identifier:user.loginIdentifier},env.jwtAccessSecret,{expiresIn:'15m'});
+  return jwt.sign({sub:String(user._id),role:user.role,identifier:user.loginIdentifier,jti:crypto.randomUUID()},env.jwtAccessSecret,{expiresIn:'15m'});
 }
 export function signRefreshToken(user){
   return jwt.sign({sub:String(user._id),role:user.role},env.jwtRefreshSecret,{expiresIn:'7d'});
@@ -42,7 +43,8 @@ export async function refresh(refreshToken,res){
   const {accessToken}=await issueTokens(user,res);
   return {accessToken,user:user.toJSON()};
 }
-export async function logout(user,res){
+export async function logout(user,res,authPayload){
+  if(authPayload?.jti) revokeToken(authPayload.jti,authPayload.exp);
   const fresh=await User.findById(user._id).select('+refreshTokenHash');
   if(fresh){ fresh.refreshTokenHash=null; await fresh.save(); }
   if(res) res.clearCookie('refreshToken',{httpOnly:true,sameSite:'strict',secure:env.nodeEnv==='production',path:'/api/auth'});

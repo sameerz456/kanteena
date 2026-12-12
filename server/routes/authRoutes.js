@@ -6,7 +6,7 @@ import { loginSchema } from '../validators/auth.schema.js';
 import { authLimiter } from '../middleware/rateLimit.js';
 const r=Router();
 r.post('/login',authLimiter,validate(loginSchema),c.login);
-r.post('/refresh',c.refresh);
+r.post('/refresh',authLimiter,c.refresh);
 r.post('/logout',requireAuth,c.logout);
 r.get('/me',requireAuth,c.me);
 export default r;

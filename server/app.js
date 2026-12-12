@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { corsOptions } from './config/cors.js';
 import { apiLimiter } from './middleware/rateLimit.js';
+import { sanitizeRequest } from './middleware/sanitize.js';
 import { requestLogger, errorHandler, notFound } from './middleware/errorMiddleware.js';
 import authRoutes from './routes/authRoutes.js';
 import menuRoutes from './routes/menuRoutes.js';
@@ -15,10 +16,22 @@ import adminRoutes from './routes/adminRoutes.js';
 
 export function createApp(){
   const app=express();
-  app.use(helmet());
+  app.use(helmet({
+    contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"], frameAncestors: ["'none'"] } },
+    frameguard: { action: 'deny' },
+    noSniff: true,
+    referrerPolicy: { policy: 'no-referrer' },
+  }));
+  app.use((req, res, next) => {
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
   app.use(cors(corsOptions));
   app.use(express.json({limit:'1mb'}));
   app.use(cookieParser());
+  app.use(sanitizeRequest);
   app.use(requestLogger);
   app.get('/api/health',(req,res)=>res.json({ok:true,service:'MediBite KDS'}));
   app.use('/api',apiLimiter);
