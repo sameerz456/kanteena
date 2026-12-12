@@ -71,7 +71,7 @@ export default function PatientPortal(){
         </div>}
         <h3 className="font-bold mt-4 mb-1">Frequently Ordered Safe Pairings (Apriori)</h3>
         {pairings.length ? <ul className="text-sm space-y-1">{pairings.map(p=><li key={p.dish._id}>{p.dish.name} — confidence {(p.confidence*100).toFixed(0)}%, support {(p.support*100).toFixed(0)}% <button className="btn-ghost px-2 py-0" onClick={()=>add(p.dish)}>Add</button></li>)}</ul>
-          : <p className="text-sm text-slate-500">Generate a tray to mine diet-safe pairings from order history.</p>}
+          : <p className="text-sm text-slate-500">{tray ? 'No diet-safe pairings met Apriori support/confidence yet — multi-dish order history is needed.' : 'Generate a tray to mine diet-safe pairings from order history.'}</p>}
         </section>
         <section><h2 className="font-bold text-lg mb-3">My orders (live)</h2><OrderTracker orders={orders}/></section>
       </div>
