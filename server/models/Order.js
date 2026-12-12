@@ -12,7 +12,7 @@ const orderSchema=new mongoose.Schema({
   ticketNumber:{type:String,required:true,unique:true,index:true},
   idempotencyKey:{type:String,unique:true,sparse:true,index:true},
   userId:{type:mongoose.Schema.Types.ObjectId,ref:'User',required:true,index:true},
-  customerRole:{type:String,enum:['doctor','patient','kitchen','admin'],required:true},
+  customerRole:{type:String,enum:['doctor','patient','kitchen','admin','visitor'],required:true},
   orderType:{type:String,enum:['pickup','delivery'],required:true},
   destinationNode:{type:String,required:true},
   bedLabel:{type:String},

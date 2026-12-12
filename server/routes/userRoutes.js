@@ -6,7 +6,7 @@ import { uploadValidator } from '../middleware/uploadValidator.js';
 import { httpError } from '../constants/errorCodes.js';
 const r = Router();
 r.use(requireAuth);
-r.put('/me/avatar', uploadValidator, async (req, res, next) => {
+r.route('/me/avatar').post(uploadValidator, async (req, res, next) => {
   try {
     if (!req.validatedImage) throw httpError(400, 'VALIDATION_ERROR', 'photoDataUrl required');
     const user = await User.findById(req.user._id).select('+avatarEncrypted +avatarMime');

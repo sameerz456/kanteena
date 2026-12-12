@@ -7,9 +7,15 @@ export const patientSignupSchema=z.object({
   bedNumber:z.string().trim().min(1).max(20), pin:z.string().regex(/^\d{4,6}$/),
   assignedDoctorId:z.string().regex(/^[0-9a-fA-F]{24}$/)
 }).strict();
-export const staffSignupSchema=z.object({
+export const visitorSignupSchema=z.object({
+  role:z.literal('visitor'), fullName:z.string().trim().min(2).max(100),
+  email:z.string().trim().email().max(200), password:strongPassword
+}).strict();
+// Staff (doctor/kitchen/admin) self-signup is forbidden; admin creates them.
+export const signupSchema=z.discriminatedUnion('role',[patientSignupSchema,visitorSignupSchema]);
+export const changePasswordSchema=z.object({currentPassword:z.string().min(1).max(200),newPassword:strongPassword}).strict();
+export const staffCreateSchema=z.object({
   role:z.enum(['doctor','kitchen','admin']), fullName:z.string().trim().min(2).max(100),
   staffId:z.string().trim().min(3).max(50), email:z.string().trim().email().max(200),
   specialization:z.string().trim().max(100).optional(), password:strongPassword
 }).strict();
-export const signupSchema=z.discriminatedUnion('role',[patientSignupSchema,staffSignupSchema]);

@@ -1,6 +1,7 @@
 import * as menuService from '../services/menuService.js';
 import { httpError } from '../constants/errorCodes.js';
 const wrap=(fn)=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
+export const publicMenu=wrap(async(req,res)=>res.json({items:await menuService.listPublic()}));
 export const listMenu=wrap(async(req,res)=>res.json({items:await menuService.listForRole(req.user)}));
 export const recommendations=wrap(async(req,res)=>res.json({recommended:await menuService.recommendations(req.user)}));
 export const optimalCombo=wrap(async(req,res)=>res.json(await menuService.optimalCombo(req.user)));

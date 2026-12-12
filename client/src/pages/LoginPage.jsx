@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useNavigate,Navigate,Link } from 'react-router-dom';
-import { UtensilsCrossed } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.js';
 import { errMsg } from '../services/api.js';
-const HOME={doctor:'/doctor',patient:'/patient',kitchen:'/kitchen',admin:'/admin'};
+const HOME={doctor:'/doctor/patients',patient:'/patient/menu',visitor:'/patient/menu',kitchen:'/kitchen/queue',admin:'/admin/menu'};
 export default function LoginPage(){
   const {user,login}=useAuth(); const navigate=useNavigate();
   const [identifier,setIdentifier]=useState(''); const [password,setPassword]=useState('');
@@ -12,16 +11,23 @@ export default function LoginPage(){
   const submit=async(e)=>{ e.preventDefault(); setBusy(true); setError('');
     try{ const u=await login(identifier.trim(),password); navigate(HOME[u.role]||'/'); }
     catch(err){ setError(errMsg(err)); } finally{ setBusy(false); } };
-  return (<div className="min-h-screen flex items-center justify-center p-4">
-    <div className="card max-w-md w-full space-y-5">
-      <div className="text-center"><div className="inline-flex bg-brand-600 text-white p-3 rounded-2xl mb-2"><UtensilsCrossed size={28}/></div>
-      <h1 className="text-2xl font-bold">MediBite KDS</h1><p className="text-sm text-slate-500">Smart hospital canteen · diet-aware kitchen display</p></div>
-      <form onSubmit={submit} className="space-y-3">
-        <label><span className="label">Identifier (staff / admission ID)</span><input required className="input" value={identifier} onChange={e=>setIdentifier(e.target.value)} placeholder="Staff / admission ID" autoComplete="username"/></label>
-        <label><span className="label">Password / PIN</span><input required type="password" autoComplete="current-password" className="input" value={password} onChange={e=>setPassword(e.target.value)}/></label>
-        {error && <div className="bg-red-50 text-red-700 rounded-xl px-3 py-2 text-sm">{error}</div>}
-        <button disabled={busy} className="btn-primary w-full">{busy?'Signing in…':'Sign in'}</button>
-      </form>
-      <p className="text-sm text-center">New here? <Link className="text-brand-600 font-semibold" to="/signup">Create account</Link></p>
-    </div></div>);
+  return (<div className="min-h-screen flex">
+    <div className="hidden lg:flex lg:w-[55%] relative overflow-hidden bg-gradient-to-br from-[#0B192C] to-[#0F766E] text-white p-12 flex-col justify-between">
+      <svg className="absolute inset-0 opacity-20" width="100%" height="100%"><defs><pattern id="pulse" width="120" height="120" patternUnits="userSpaceOnUse"><path d="M0 60 H35 L45 35 L60 85 L70 60 H120" fill="none" stroke="#5EEAD4" strokeWidth="2"/><circle cx="90" cy="25" r="12" fill="none" stroke="#A7F3D0"/></pattern></defs><rect width="100%" height="100%" fill="url(#pulse)"/></svg>
+      <div className="relative"><h2 className="text-4xl font-bold">MediBite KDS</h2><p className="mt-3 text-teal-100">Diet-aware hospital canteen, clinically guarded.</p></div>
+      <div className="relative grid grid-cols-3 gap-3 text-sm">
+        {['Diet-safe trays','Live kitchen queue','Encrypted records'].map(t=><div key={t} className="rounded-2xl bg-white/10 backdrop-blur border border-white/20 p-4">{t}</div>)}
+      </div></div>
+    <div className="flex-1 lg:w-[45%] bg-[#F8FAFC] flex items-center justify-center p-6">
+      <div className="card max-w-md w-full space-y-5">
+        <div className="text-center"><h1 className="text-2xl font-bold">Sign in</h1><p className="text-sm text-slate-500">Smart hospital canteen · diet-aware kitchen display</p></div>
+        <form onSubmit={submit} className="space-y-3">
+          <label><span className="label">Identifier (staff / admission ID / email)</span><input required className="input" value={identifier} onChange={e=>setIdentifier(e.target.value)} placeholder="Staff / admission ID" autoComplete="username"/></label>
+          <label><span className="label">Password / PIN</span><input required type="password" autoComplete="current-password" className="input" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+          {error && <div className="bg-[#FEF2F2] text-[#DC2626] rounded-xl px-3 py-2 text-sm">{error}</div>}
+          <button disabled={busy} className="btn-primary w-full">{busy?'Signing in…':'Sign in'}</button>
+        </form>
+        <p className="text-sm text-center">New here? <Link className="text-[#0D9488] font-semibold" to="/signup">Create account</Link></p>
+        <p className="text-sm text-center"><Link className="text-slate-500" to="/">← Back to Public Menu</Link></p>
+      </div></div></div>);
 }

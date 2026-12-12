@@ -65,10 +65,20 @@ export async function signup(data,res){
     const {accessToken}=await issueTokens(user,res);
     return {user:user.toJSON(),accessToken};
   }
-  if(await User.findByLoginIdentifier(data.staffId)) throw httpError(409,'CONFLICT','Staff ID already registered');
-  const user=new User({name:data.fullName,role:data.role,loginIdentifier:data.staffId,staffId:data.staffId,
-    email:data.email,specialization:data.specialization,password:data.password,walletBalance:0});
+  if(data.role!=='visitor') throw httpError(403,'FORBIDDEN','Staff accounts are created by Admin only');
+  if(await User.findByLoginIdentifier(data.email)) throw httpError(409,'CONFLICT','Email already registered');
+  const user=new User({name:data.fullName,role:'visitor',loginIdentifier:data.email,email:data.email,password:data.password,walletBalance:0});
   await user.save();
   const {accessToken}=await issueTokens(user,res);
   return {user:user.toJSON(),accessToken};
+}
+export async function createStaff(data){
+  if(await User.findByLoginIdentifier(data.staffId)) throw httpError(409,'CONFLICT','Staff ID already registered');
+  const user=new User({name:data.fullName,role:data.role,loginIdentifier:data.staffId,staffId:data.staffId,email:data.email,specialization:data.specialization,password:data.password,walletBalance:0});
+  await user.save(); return user.toJSON();
+}
+export async function changePassword(user,currentPassword,newPassword){
+  const fresh=await User.findById(user._id).select('+password');
+  if(!fresh || !(await fresh.matchPassword(currentPassword))) throw httpError(401,'UNAUTHORIZED','Current password incorrect');
+  fresh.password=newPassword; await fresh.save(); return {success:true};
 }

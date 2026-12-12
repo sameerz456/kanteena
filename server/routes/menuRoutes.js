@@ -6,6 +6,7 @@ import { validate } from '../middleware/validate.js';
 import { createMenuSchema, updateMenuSchema } from '../validators/menu.schema.js';
 import { uploadValidator } from '../middleware/uploadValidator.js';
 const r=Router();
+r.get('/public',c.publicMenu);
 r.use(requireAuth);
 r.get('/',c.listMenu);
 r.get('/recommendations',requireRole('patient'),c.recommendations);

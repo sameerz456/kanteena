@@ -1,26 +1,54 @@
 import { Routes,Route,Navigate } from 'react-router-dom';
-import { useAuth } from './hooks/useAuth.js';
 import ProtectedRoute from './components/common/ProtectedRoute.jsx';
+import PublicMenuPage from './pages/PublicMenuPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import SignupPage from './pages/SignupPage.jsx';
-import PatientPortal from './pages/PatientPortal.jsx';
-import DoctorDashboard from './pages/DoctorDashboard.jsx';
-import KitchenDisplay from './pages/KitchenDisplay.jsx';
-import AdminDashboard from './pages/AdminDashboard.jsx';
+import AccountSettingsPage from './pages/AccountSettingsPage.jsx';
+import AdminStaffPage from './pages/AdminStaffPage.jsx';
+import PatientMenuPage from './pages/patient/PatientMenuPage.jsx';
+import DietPlanPage from './pages/patient/DietPlanPage.jsx';
+import PatientOrdersPage from './pages/patient/PatientOrdersPage.jsx';
+import PatientWalletPage from './pages/patient/PatientWalletPage.jsx';
+import MyPatientsPage from './pages/doctor/MyPatientsPage.jsx';
+import DietPlannerPage from './pages/doctor/DietPlannerPage.jsx';
+import OrderMealPage from './pages/doctor/OrderMealPage.jsx';
+import ApprovalsPage from './pages/doctor/ApprovalsPage.jsx';
+import KitchenQueuePage from './pages/kitchen/KitchenQueuePage.jsx';
+import WardDeliveriesPage from './pages/kitchen/WardDeliveriesPage.jsx';
+import AdminMenuPage from './pages/admin/AdminMenuPage.jsx';
+import CashierPage from './pages/admin/CashierPage.jsx';
+import AuditPage from './pages/admin/AuditPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import UnauthorizedPage from './pages/UnauthorizedPage.jsx';
-import LoadingSpinner from './components/common/LoadingSpinner.jsx';
-const HOME={doctor:'/doctor',patient:'/patient',kitchen:'/kitchen',admin:'/admin'};
-function Home(){ const {user,loading}=useAuth(); if(loading) return <LoadingSpinner/>; return <Navigate to={user?HOME[user.role]:'/login'} replace/>; }
+const P=(roles,el)=><ProtectedRoute roles={roles}>{el}</ProtectedRoute>;
 export default function App(){
   return (<Routes>
-    <Route path="/" element={<Home/>}/>
+    <Route path="/" element={<PublicMenuPage/>}/>
+    <Route path="/menu" element={<PublicMenuPage/>}/>
     <Route path="/login" element={<LoginPage/>}/>
     <Route path="/signup" element={<SignupPage/>}/>
-    <Route path="/patient" element={<ProtectedRoute roles={['patient']}><PatientPortal/></ProtectedRoute>}/>
-    <Route path="/doctor" element={<ProtectedRoute roles={['doctor']}><DoctorDashboard/></ProtectedRoute>}/>
-    <Route path="/kitchen" element={<ProtectedRoute roles={['kitchen','admin']}><KitchenDisplay/></ProtectedRoute>}/>
-    <Route path="/admin" element={<ProtectedRoute roles={['admin']}><AdminDashboard/></ProtectedRoute>}/>
+    <Route path="/patient" element={<Navigate to="/patient/menu" replace/>}/>
+    <Route path="/patient/menu" element={P(['patient','visitor'],<PatientMenuPage/>)}/>
+    <Route path="/patient/diet-plan" element={P(['patient','visitor'],<DietPlanPage/>)}/>
+    <Route path="/patient/orders" element={P(['patient','visitor'],<PatientOrdersPage/>)}/>
+    <Route path="/patient/wallet" element={P(['patient','visitor'],<PatientWalletPage/>)}/>
+    <Route path="/patient/settings" element={P(['patient','visitor'],<AccountSettingsPage/>)}/>
+    <Route path="/doctor" element={<Navigate to="/doctor/patients" replace/>}/>
+    <Route path="/doctor/patients" element={P(['doctor'],<MyPatientsPage/>)}/>
+    <Route path="/doctor/diet-planner" element={P(['doctor'],<DietPlannerPage/>)}/>
+    <Route path="/doctor/order-meal" element={P(['doctor'],<OrderMealPage/>)}/>
+    <Route path="/doctor/approvals" element={P(['doctor'],<ApprovalsPage/>)}/>
+    <Route path="/doctor/settings" element={P(['doctor'],<AccountSettingsPage/>)}/>
+    <Route path="/kitchen" element={<Navigate to="/kitchen/queue" replace/>}/>
+    <Route path="/kitchen/queue" element={P(['kitchen','admin'],<KitchenQueuePage/>)}/>
+    <Route path="/kitchen/deliveries" element={P(['kitchen','admin'],<WardDeliveriesPage/>)}/>
+    <Route path="/kitchen/settings" element={P(['kitchen','admin'],<AccountSettingsPage/>)}/>
+    <Route path="/admin" element={<Navigate to="/admin/menu" replace/>}/>
+    <Route path="/admin/staff" element={P(['admin'],<AdminStaffPage/>)}/>
+    <Route path="/admin/menu" element={P(['admin'],<AdminMenuPage/>)}/>
+    <Route path="/admin/cashier" element={P(['admin'],<CashierPage/>)}/>
+    <Route path="/admin/audit" element={P(['admin'],<AuditPage/>)}/>
+    <Route path="/admin/settings" element={P(['admin'],<AccountSettingsPage/>)}/>
     <Route path="/unauthorized" element={<UnauthorizedPage/>}/>
     <Route path="*" element={<NotFoundPage/>}/>
   </Routes>);

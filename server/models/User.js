@@ -22,7 +22,7 @@ const dietProfileSchema=new mongoose.Schema({
 
 const userSchema=new mongoose.Schema({
   name:{type:String,required:true,trim:true},
-  role:{type:String,enum:['doctor','patient','kitchen','admin'],required:true,index:true},
+  role:{type:String,enum:['doctor','patient','kitchen','admin','visitor'],required:true,index:true},
   loginIdentifier:{type:String,required:true,unique:true,trim:true,index:true},
   email:{type:String,trim:true,lowercase:true},
   staffId:{type:String,trim:true},

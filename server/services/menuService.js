@@ -56,3 +56,5 @@ export async function saveMenuPhoto(id, validatedImage) {
   await item.save();
   return item;
 }
+
+export async function listPublic(){ return MenuItem.find({isAvailable:true}).sort({category:1,name:1}).lean(); }

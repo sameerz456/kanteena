@@ -1,7 +1,12 @@
 import { Router } from 'express';
 import * as c from '../controllers/kdsController.js';
+import * as admin from '../controllers/adminController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 import { requireRole } from '../middleware/roleMiddleware.js';
+import { validate } from '../middleware/validate.js';
+import { staffCreateSchema } from '../validators/auth.schema.js';
 const r=Router();
-r.get('/users',requireAuth,requireRole('admin'),c.adminUsers);
+r.use(requireAuth,requireRole('admin'));
+r.get('/users',c.adminUsers);
+r.post('/staff',validate(staffCreateSchema),admin.createStaff);
 export default r;
