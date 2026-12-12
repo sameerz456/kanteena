@@ -3,12 +3,16 @@ import Order from '../models/Order.js';
 import { optimizeDietMealTray } from '../algorithms/knapsackMealOptimizer.js';
 import { getDietSafePairedRecommendations } from '../algorithms/aprioriRecommender.js';
 import { passesHardFilter, rankMeals } from '../algorithms/dietRecommender.js';
+import { assertDishAllowed } from './dietGuard.js';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 export async function listForRole(user){
   const items=await MenuItem.find({}).sort({category:1,name:1}).lean();
   return items.map(item=>{
     if(user.role==='patient' && user.dietProfile){
-      const r=passesHardFilter(user.dietProfile,item);
-      return {...item,locked:!r.pass,lockReason:r.pass?null:r.reason};
+      try{ assertDishAllowed(user,item); return {...item,locked:false,lockReason:null}; }
+      catch(e){ return {...item,locked:true,lockReason:e.reason||e.message}; }
     }
     return {...item,locked:false,lockReason:null};
   });
@@ -39,4 +43,16 @@ export async function pairings(user,menuItemId){
   const [items,orders]=await Promise.all([MenuItem.find({isAvailable:true}).lean(),Order.find({}).select('status items').lean()]);
   const pairings=getDietSafePairedRecommendations({cartMenuItemIds:[menuItemId],historicalOrders:orders,menuItems:items,dietProfile:user.dietProfile||{},minSupport:0.1,minConfidence:0.3});
   return {pairings};
+}
+
+export async function saveMenuPhoto(id, validatedImage) {
+  const item = await MenuItem.findById(id);
+  if (!item) return null;
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'uploads', 'menu');
+  fs.mkdirSync(dir, { recursive: true });
+  const filename = `${item._id}.${validatedImage.ext}`;
+  fs.writeFileSync(path.join(dir, filename), validatedImage.buffer);
+  item.imageUrl = `/uploads/menu/${filename}`;
+  await item.save();
+  return item;
 }

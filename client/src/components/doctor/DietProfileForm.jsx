@@ -23,6 +23,9 @@ export default function DietProfileForm({patient,onSave}){
     <label><span className="label">Forbidden allergens (comma separated)</span><input className="input" value={(form.forbiddenAllergens||[]).join(', ')} onChange={e=>set('forbiddenAllergens',e.target.value.split(',').map(s=>s.trim()).filter(Boolean))}/></label>
     <div><span className="label">Allowed textures</span><div className="flex gap-4">{['liquid','soft','regular'].map(t=>
       <label key={t} className="flex items-center gap-1 capitalize"><input type="checkbox" checked={form.allowedTextures.includes(t)} onChange={e=>set('allowedTextures',e.target.checked?[...form.allowedTextures,t]:form.allowedTextures.filter(x=>x!==t))}/>{t}</label>)}</div></div>
+    <label><span className="label">Medications (comma separated, encrypted)</span><input className="input" placeholder="Warfarin, Insulin, ACE Inhibitors, Metformin" value={(form.medications||[]).join(', ')} onChange={e=>set('medications',e.target.value.split(',').map(s=>s.trim()).filter(Boolean))}/></label>
+    <label className="flex items-center gap-2 font-semibold text-red-700"><input type="checkbox" checked={Boolean(form.isNPO)} onChange={e=>set('isNPO',e.target.checked)}/> Emergency NPO (Nil Per Os) freeze</label>
+    {form.isNPO && <label><span className="label">NPO reason (encrypted)</span><input className="input" value={form.npoReason||''} onChange={e=>set('npoReason',e.target.value)}/></label>}
     <button className="btn-primary w-full">Save diet profile</button>
   </form>);
 }

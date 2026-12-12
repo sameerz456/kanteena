@@ -6,7 +6,8 @@ import WalletTransaction from '../models/WalletTransaction.js';
 import { retryOnConflict } from '../utils/retryOnConflict.js';
 import { runInTransaction } from '../utils/dbTransaction.js';
 import { buildKdsBoardState, calculatePriorityScore } from '../algorithms/priorityQueue.js';
-import { assertDishAllowed } from './dietGuard.js';
+import { assertDishAllowed, patientMedications } from './dietGuard.js';
+import crypto from 'crypto';
 import { VALID_TRANSITIONS } from '../constants/orderStatus.js';
 const DELIVERY_DESTINATIONS=new Set(['COUNTER_PICKUP','EMERGENCY_ER','OPD_WING','WARD_A','WARD_B','DIAGNOSTICS_LAB','MATERNITY_WARD','ICU_WING','SURGICAL_WARD','DOCTOR_CABIN_1','DOCTOR_CABIN_2']);
 import { httpError } from '../constants/errorCodes.js';
@@ -30,6 +31,7 @@ function broadcastOrder(order,event='kds:ticket-updated'){
 }
 
 export async function placeOrder({user,orderType,destinationNode,items,idempotencyKey}){
+  if(user.role==='patient' && user.dietProfile?.isNPO) throw httpError(403,'NPO_FREEZE','Patient is NPO — new orders blocked');
   if(idempotencyKey){
     const existing=await Order.findOne({idempotencyKey});
     if(existing) return {order:existing,existing:true};
@@ -156,6 +158,11 @@ export async function updateOrderStatus({user,orderId,nextStatus}){
     order.status=nextStatus;
     if(nextStatus==='DietVerified') order.dietVerifiedByKitchen=user._id;
     if(nextStatus==='Completed') order.completedAt=new Date();
+    if(nextStatus==='OutForDelivery'){
+      const patient=await User.findById(order.userId);
+      order.handoverCode=crypto.createHmac('sha256',process.env.BLIND_INDEX_KEY||'medibite-dev-blind-index-key')
+        .update(`${order._id}:${order.userId}:${patient?.bedLabel||order.bedLabel||''}`).digest('hex').slice(0,6).toUpperCase();
+    }
     await order.save();
   }
   broadcastOrder(order);
@@ -173,4 +180,24 @@ export async function listKitchenQueue(){
     for(const o of list){ const key=`${ward} — ${o.bedLabel||'Bed'}`; groups[key]=groups[key]||[]; }
   }
   return {queue:[...activeQueue.map(decorate),...ready.map(decorate)],wardDeliveryGroups:groups};
+}
+
+export async function confirmHandover(user,orderId,code){
+  const order=await getOrder(user,orderId);
+  if(order.status!=='OutForDelivery') throw httpError(400,'INVALID_STATUS_TRANSITION','Order is not OutForDelivery');
+  if(String(code).toUpperCase()!==order.handoverCode) throw httpError(403,'FORBIDDEN','Invalid handover code');
+  order.status='Delivered'; order.handoverConfirmedAt=new Date(); await order.save();
+  broadcastOrder(order); return order;
+}
+export async function clearTray(user,orderId,consumptionPercent){
+  const order=await getOrder(user,orderId);
+  if(!['Delivered','Completed'].includes(order.status)) throw httpError(400,'INVALID_STATUS_TRANSITION','Tray can be cleared after delivery');
+  order.consumptionPercent=consumptionPercent; order.status='TrayCleared';
+  const patient=await User.findById(order.userId).select('+dietProfile.medicationsEncrypted');
+  const onInsulin=patientMedications(patient||{}).some(m=>String(m).toLowerCase().includes('insulin'));
+  order.lowIntakeAlert=Boolean(onInsulin && consumptionPercent<50);
+  await order.save();
+  if(order.lowIntakeAlert && patient?.assignedDoctorId)
+    emitTo(`room:user:${patient.assignedDoctorId}`,'intake:low',{orderId:String(order._id),patientName:patient.name,consumptionPercent});
+  broadcastOrder(order); return order;
 }

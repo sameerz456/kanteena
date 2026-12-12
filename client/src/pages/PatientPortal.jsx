@@ -6,6 +6,7 @@ import WalletTopUpModal from '../components/patient/WalletTopUpModal.jsx';
 import OrderTracker from '../components/patient/OrderTracker.jsx';
 import DischargeStatement from '../components/patient/DischargeStatement.jsx';
 import LoadingSpinner from '../components/common/LoadingSpinner.jsx';
+import AvatarUpload from '../components/common/AvatarUpload.jsx';
 import { menuService } from '../services/menuService.js';
 import { orderService } from '../services/orderService.js';
 import { walletService } from '../services/walletService.js';
@@ -52,7 +53,7 @@ export default function PatientPortal(){
     try{ await walletService.checkout(data); setMsg(`Wallet topped up ₹${data.amount} via ${data.channel==='khalti_sandbox'?'Khalti':'eSewa'} (demo).`); await load(); await refreshMe(); return true; }
     catch(e){ setMsg(errMsg(e)); return false; }
   };
-  return (<PatientLayout>
+  return (<PatientLayout><div className="mb-4"><AvatarUpload/></div>
     {user?.dietProfile && <div className="card mb-5 flex flex-wrap justify-between gap-3">
       <div><span className="badge bg-amber-100 text-amber-800">{user.dietProfile.dietType}</span>
       <span className="text-sm text-slate-600 ml-2">Sugar cap {user.dietProfile.maxSugar}g · Sodium cap {user.dietProfile.maxSodium}mg · {user.wardNode} {user.bedLabel||''}</span></div>

@@ -1,4 +1,5 @@
 import { useEffect,useState } from 'react';
+import { compressImage } from '../../utils/imageCompress.js';
 const blank={name:'',description:'',category:'Main Course',price:150,prepTimeMins:10,stockCount:20,texture:'regular',nutritionVector:{calories:400,protein:20,sugar:5,sodium:400},tags:[],allergens:[],isAvailable:true};
 export default function MenuFormModal({open,item,onClose,onSave}){
   const [form,setForm]=useState(blank);
@@ -10,6 +11,8 @@ export default function MenuFormModal({open,item,onClose,onSave}){
     onSubmit={e=>{e.preventDefault();onSave(form);}}>
     <h2 className="font-bold text-lg">{item?'Edit':'Add'} menu item</h2>
     <label><span className="label">Name</span><input required className="input" value={form.name} onChange={e=>set('name',e.target.value)}/></label>
+    <label><span className="label">Dish photo</span><input type="file" accept="image/*" className="input" onChange={async e=>{const f=e.target.files[0]; if(f) set('photoDataUrl',await compressImage(f));}}/></label>
+    {(form.photoDataUrl||form.imageUrl) && <img src={form.photoDataUrl||`http://localhost:5000${form.imageUrl}`} alt="Dish" className="h-24 w-full object-cover rounded-xl"/>}
     <label><span className="label">Description</span><input className="input" value={form.description||''} onChange={e=>set('description',e.target.value)}/></label>
     <div className="grid grid-cols-2 gap-3">
       <label><span className="label">Category</span><select className="input" value={form.category} onChange={e=>set('category',e.target.value)}>{['Breakfast','Main Course','Therapeutic / Diet','Beverages','Snacks'].map(c=><option key={c}>{c}</option>)}</select></label>

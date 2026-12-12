@@ -4,17 +4,37 @@ import Order from '../models/Order.js';
 import { httpError } from '../constants/errorCodes.js';
 import { updateOrderStatus } from './orderService.js';
 import { emitTo } from '../sockets/kdsSocket.js';
+import { encrypt, decrypt, encryptArray, decryptArray } from '../utils/encryption.js';
+import MenuItem from '../models/MenuItem.js';
+import WalletTransaction from '../models/WalletTransaction.js';
+import { retryOnConflict } from '../utils/retryOnConflict.js';
+import { runInTransaction } from '../utils/dbTransaction.js';
+function presentPatient(p){ const j=p.toJSON?p.toJSON():p; if(j.dietProfile){ j.dietProfile.medications=decryptArray(p.dietProfile?.medicationsEncrypted||[]); j.dietProfile.npoReason=decrypt(p.dietProfile?.npoReasonEncrypted)||''; } return j; }
 
 export async function listPatients(doctor){
-  return User.find({role:'patient',assignedDoctorId:doctor._id}).sort({name:1});
+  const patients=await User.find({role:'patient',assignedDoctorId:doctor._id}).sort({name:1}).select('+dietProfile.medicationsEncrypted +dietProfile.npoReasonEncrypted'); return patients.map(presentPatient);
 }
 export async function assignDiet(doctor,patientId,diet){
-  const patient=await User.findById(patientId);
+  const patient=await User.findById(patientId).select('+dietProfile.medicationsEncrypted +dietProfile.npoReasonEncrypted');
   if(!patient || patient.role!=='patient') throw httpError(404,'NOT_FOUND','Patient not found');
   if(String(patient.assignedDoctorId)!==String(doctor._id))
     throw httpError(403,'FORBIDDEN','Diet profile only editable by assigned doctor');
-  patient.dietProfile={...diet};
+  const {medications=[],npoReason,clinicalNotes,...rest}=diet;
+  patient.dietProfile={...rest,medicationsEncrypted:encryptArray(medications),npoReasonEncrypted:npoReason?encrypt(npoReason):undefined,clinicalNotes};
   await patient.save();
+  if(rest.isNPO){
+    const active=await Order.find({userId:patient._id,status:trusted({$in:['Queued','Preparing']})});
+    for(const order of active){
+      await retryOnConflict(()=>runInTransaction(async(session)=>{
+        for(const item of order.items) await MenuItem.atomicRestoreStock(item.menuItemId,item.quantity,session);
+        const refunded=await User.atomicTopUpWallet(patient._id,order.totalAmount,session);
+        if(refunded) await WalletTransaction.recordTransaction({userId:patient._id,type:'refund',amount:order.totalAmount,balanceAfter:refunded.walletBalance,paymentChannel:'wallet_refund',referenceOrderId:order._id,processedBy:doctor._id,remarks:`NPO recall refund ${order.ticketNumber}`},session);
+        order.status='Cancelled'; await order.save(session?{session}:{});
+      }));
+      emitTo('room:kitchen','npoRecall',{orderId:String(order._id),ticketNumber:order.ticketNumber,patientName:patient.name,bedLabel:patient.bedLabel,reason:'NPO freeze'});
+      emitTo(`room:user:${patient._id}`,'npoRecall',{orderId:String(order._id),ticketNumber:order.ticketNumber,reason:'NPO freeze'});
+    }
+  }
   emitTo(`room:user:${patient._id}`,'order:status',{status:'DIET_UPDATED',order:null});
   return patient;
 }
@@ -61,7 +81,7 @@ export async function intake(doctor,patientId){
       if(m) for(const k of ['calories','protein','sugar','sodium']) totals[k]+=(m.nutritionVector[k]||0)*i.quantity;
     }
   }
-  return {patient:patient.toJSON(),totals,orders};
+  return {patient:presentPatient(patient),totals,orders,lowIntakeAlerts:orders.filter(o=>o.lowIntakeAlert)};
 }
 export async function createPatient(doctor,data){
   if(await User.findByLoginIdentifier(data.admissionId)) throw httpError(409,'CONFLICT','Admission ID already registered');

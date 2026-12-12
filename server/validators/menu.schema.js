@@ -6,6 +6,6 @@ export const createMenuSchema=z.object({
   price:z.number().min(0), prepTimeMins:z.number().int().min(1).max(120), stockCount:z.number().int().min(0),
   texture:z.enum(['liquid','soft','regular']), nutritionVector:nutrition,
   tags:z.array(z.string()).default([]), allergens:z.array(z.string()).default([]),
-  isAvailable:z.boolean().optional()
+  isAvailable:z.boolean().optional(), imageUrl:z.string().max(500).nullable().optional(), photoDataUrl:z.string().max(400000).optional()
 }).strict();
 export const updateMenuSchema=createMenuSchema.partial().strict();

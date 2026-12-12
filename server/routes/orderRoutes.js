@@ -3,7 +3,7 @@ import * as c from '../controllers/orderController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 import { requireRole } from '../middleware/roleMiddleware.js';
 import { validate } from '../middleware/validate.js';
-import { createOrderSchema, updateStatusSchema } from '../validators/order.schema.js';
+import { createOrderSchema, updateStatusSchema, handoverSchema, clearTraySchema } from '../validators/order.schema.js';
 import { mutationLimiter } from '../middleware/rateLimit.js';
 const r=Router();
 r.use(requireAuth);
@@ -11,4 +11,6 @@ r.post('/',requireRole('patient','doctor','admin'),mutationLimiter,validate(crea
 r.get('/',c.listOrders);
 r.get('/:id',c.getOrder);
 r.patch('/:id/status',requireRole('kitchen','admin'),validate(updateStatusSchema),c.updateStatus);
+r.patch('/:id/confirm-handover',validate(handoverSchema),c.confirmHandover);
+r.patch('/:id/clear-tray',validate(clearTraySchema),c.clearTray);
 export default r;

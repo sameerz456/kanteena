@@ -14,7 +14,10 @@ const dietProfileSchema=new mongoose.Schema({
     calories:{type:Number,min:0,default:400}, protein:{type:Number,min:0,default:25},
     sugar:{type:Number,min:0,default:10}, sodium:{type:Number,min:0,default:500}
   },
-  clinicalNotesEncrypted:{type:String,select:false}
+  clinicalNotesEncrypted:{type:String,select:false},
+  medicationsEncrypted:{type:[String],default:[],select:false},
+  isNPO:{type:Boolean,default:false},
+  npoReasonEncrypted:{type:String,select:false}
 },{_id:false});
 
 const userSchema=new mongoose.Schema({
@@ -35,6 +38,8 @@ const userSchema=new mongoose.Schema({
   isMedicationScheduledMeal:{type:Boolean,default:false},
   assignedDoctorId:{type:mongoose.Schema.Types.ObjectId,ref:'User',default:null,index:true},
   specialization:{type:String,trim:true},
+  avatarEncrypted:{type:String,select:false},
+  avatarMime:{type:String,select:false},
   dietProfile:{type:dietProfileSchema,default:null},
   failedLoginAttempts:{type:Number,default:0,select:false},
   lockUntil:{type:Date,default:null,select:false},
@@ -90,7 +95,8 @@ userSchema.set('toJSON',{transform(doc,ret){
   delete ret.password; delete ret.failedLoginAttempts; delete ret.lockUntil;
   delete ret.refreshTokenHash; delete ret.__v;
   for(const k of Object.keys(ret)) if(/Hash$/.test(k)) delete ret[k];
-  if(ret.dietProfile) delete ret.dietProfile.clinicalNotesEncrypted;
+  if(ret.dietProfile){ delete ret.dietProfile.clinicalNotesEncrypted; delete ret.dietProfile.medicationsEncrypted; delete ret.dietProfile.npoReasonEncrypted; }
+  delete ret.avatarEncrypted; delete ret.avatarMime;
   return ret;
 }});
 export const User=mongoose.models.User||mongoose.model('User',userSchema);

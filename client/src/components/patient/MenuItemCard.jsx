@@ -4,7 +4,9 @@ const colors=['bg-emerald-100','bg-amber-100','bg-sky-100','bg-rose-100','bg-vio
 export default function MenuItemCard({item,rank,score,onAdd}){
   const color=colors[(item.name.length)%colors.length];
   return (<div className={`card flex flex-col gap-3 ${item.locked?'opacity-80':''}`}>
-    <div className={`${color} rounded-xl h-24 flex items-center justify-center text-3xl font-bold text-slate-700`}>{item.name.slice(0,1)}</div>
+    {item.imageUrl
+      ? <img src={item.imageUrl.startsWith('http')?item.imageUrl:`http://localhost:5000${item.imageUrl}`} alt={item.name} className="rounded-xl h-24 w-full object-cover"/>
+      : <div className={`${color} rounded-xl h-24 flex items-center justify-center`}><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-slate-600"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg></div>}
     <div className="flex items-start justify-between gap-2"><h3 className="font-semibold">{item.name}</h3><span className="font-bold text-brand-700">{formatCurrency(item.price)}</span></div>
     <p className="text-sm text-slate-600">{item.description}</p>
     <div className="flex flex-wrap gap-1 text-xs">

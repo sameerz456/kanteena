@@ -26,7 +26,11 @@ const orderSchema=new mongoose.Schema({
   requiresDoctorApproval:{type:Boolean,default:false},
   doctorApprovalBy:{type:mongoose.Schema.Types.ObjectId,ref:'User',default:null},
   dietVerifiedByKitchen:{type:mongoose.Schema.Types.ObjectId,ref:'User',default:null},
-  completedAt:{type:Date,default:null}
+  completedAt:{type:Date,default:null},
+  handoverCode:{type:String,default:null},
+  handoverConfirmedAt:{type:Date,default:null},
+  consumptionPercent:{type:Number,enum:[0,25,50,75,100],default:null},
+  lowIntakeAlert:{type:Boolean,default:false}
 },{timestamps:true,strict:'throw'});
 let counter=Math.floor(Math.random()*900);
 orderSchema.statics.generateTicketNumber=function(){

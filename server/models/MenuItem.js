@@ -13,7 +13,8 @@ const menuItemSchema=new mongoose.Schema({
   },
   tags:{type:[String],default:[]},
   allergens:{type:[String],default:[]},
-  isAvailable:{type:Boolean,default:true}
+  isAvailable:{type:Boolean,default:true},
+  imageUrl:{type:String,default:null}
 },{timestamps:true,strict:'throw'});
 menuItemSchema.statics.atomicDeductStock=function(id,qty,session=null){
   const q=this.findOneAndUpdate({_id:id,isAvailable:true,stockCount:trusted({$gte:qty})},{$inc:{stockCount:-qty}},{new:true}).setOptions({sanitizeFilter:false});

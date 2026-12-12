@@ -13,6 +13,9 @@ import doctorRoutes from './routes/doctorRoutes.js';
 import walletRoutes from './routes/walletRoutes.js';
 import kdsRoutes from './routes/kdsRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import userRoutes from './routes/userRoutes.js';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 export function createApp(){
   const app=express();
@@ -30,6 +33,7 @@ export function createApp(){
   });
   app.use(cors(corsOptions));
   app.use(express.json({limit:'1mb'}));
+  app.use('/uploads/menu',express.static(path.join(path.dirname(fileURLToPath(import.meta.url)),'uploads','menu'),{setHeaders:(res)=>res.setHeader('X-Content-Type-Options','nosniff')}));
   app.use(cookieParser());
   app.use(sanitizeRequest);
   app.use(requestLogger);
@@ -42,6 +46,7 @@ export function createApp(){
   app.use('/api/wallet',walletRoutes);
   app.use('/api/kds',kdsRoutes);
   app.use('/api/admin',adminRoutes);
+  app.use('/api/users',userRoutes);
   app.use(notFound);
   app.use(errorHandler);
   return app;
