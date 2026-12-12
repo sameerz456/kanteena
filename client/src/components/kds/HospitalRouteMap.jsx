@@ -7,14 +7,20 @@ import 'leaflet/dist/leaflet.css';
 // itself runs on the server graph (seconds); these coordinates are only
 // for visualising the nodes, edges and the chosen shortest path.
 export const NODE_COORDS = {
-  KITCHEN: [27.7172, 85.3240],
-  CORRIDOR_1: [27.7178, 85.3252],
-  ELEVATOR_A: [27.7186, 85.3264],
-  WARD_A: [27.7194, 85.3248],
-  WARD_B: [27.7200, 85.3278],
-  ICU_WING: [27.7212, 85.3260],
-  DOCTOR_CABIN_1: [27.7182, 85.3286],
-  COUNTER_PICKUP: [27.7166, 85.3272],
+  KITCHEN: [27.7100, 85.3120],
+  CORRIDOR_1: [27.7130, 85.3180],
+  ELEVATOR_A: [27.7172, 85.3240],
+  WARD_A: [27.7210, 85.3160],
+  WARD_B: [27.7230, 85.3320],
+  ICU_WING: [27.7270, 85.3250],
+  DOCTOR_CABIN_1: [27.7150, 85.3340],
+  COUNTER_PICKUP: [27.7080, 85.3280],
+};
+
+const LABEL_DIRECTION = {
+  KITCHEN: 'left', CORRIDOR_1: 'bottom', ELEVATOR_A: 'bottom',
+  WARD_A: 'left', WARD_B: 'right', ICU_WING: 'top',
+  DOCTOR_CABIN_1: 'right', COUNTER_PICKUP: 'bottom',
 };
 
 // Mirror of server/config/hospitalGraph.js edges (weight = seconds).
@@ -86,7 +92,12 @@ export default function HospitalRouteMap({ route }) {
         weight: 2,
         fillColor: node === 'KITCHEN' ? '#dc2626' : active ? '#22c55e' : '#e2e8f0',
         fillOpacity: 1,
-      }).addTo(map).bindTooltip(label(node), { permanent: active, direction: 'top' });
+      }).addTo(map).bindTooltip(label(node), {
+        permanent: true,
+        direction: LABEL_DIRECTION[node] || 'top',
+        offset: [0, -6],
+        opacity: active ? 1 : 0.85,
+      });
     }
 
     map.fitBounds(L.latLngBounds(Object.values(NODE_COORDS)).pad(0.15));
