@@ -1,3 +1,7 @@
+import { useMemo, useRef, useState } from 'react';
+
+// Interactive Google-Maps-style indoor hospital map (search, pan/zoom,
+// floor selector, directions) over the documented hospital floor plan.
 // Indoor hospital layout map (Nepal hospital floor plan) for the Dijkstra
 // delivery route. This is NOT a road map: it draws the inside of the
 // hospital — kitchen, corridors, elevator, wards, ICU, doctor cabin and
@@ -48,12 +52,44 @@ const DECOR = [
   { x: 670, y: 300, w: 210, h: 70, text: 'Reception / Billing', sub: 'दर्ता / बिलिङ', fill: '#fffbeb' },
 ];
 
+
+const DESTINATIONS = ['WARD_B','WARD_A','ICU_WING','DOCTOR_CABIN_1','COUNTER_PICKUP'];
+const elevatorNote = (path) => path.includes('ELEVATOR_A') ? ' + Elevator A' : '';
+function dijkstra(from, to) {
+  const dist = { [from]: 0 }; const prev = {}; const visited = new Set();
+  while (true) {
+    let u = null; let best = Infinity;
+    for (const [n, d] of Object.entries(dist)) if (!visited.has(n) && d < best) { best = d; u = n; }
+    if (!u || u === to) break;
+    visited.add(u);
+    for (const [a, b, w] of EDGES) {
+      const v = a === u ? b : b === u ? a : null;
+      if (v && (dist[v] === undefined || dist[u] + w < dist[v])) { dist[v] = dist[u] + w; prev[v] = u; }
+    }
+  }
+  const path = [to]; let cur = to;
+  while (cur !== from && prev[cur]) { cur = prev[cur]; path.unshift(cur); }
+  return { path, distance: dist[to] };
+}
+
 export default function HospitalRouteMap({ route }) {
   const stops = route?.orderedStops || [];
-  const isDemoPreview = stops.length === 0;
-  const paths = isDemoPreview
-    ? [{ node: 'WARD_B', distance: 180, path: ['KITCHEN', 'ELEVATOR_A', 'WARD_B'] }]
-    : stops;
+  const [query, setQuery] = useState('');
+  const [destination, setDestination] = useState(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [floor, setFloor] = useState('All floors');
+  const [blueprint, setBlueprint] = useState(false);
+  const drag = useRef(null);
+  const searched = useMemo(() => destination ? dijkstra('KITCHEN', destination) : null, [destination]);
+  const isDemoPreview = stops.length === 0 && !searched;
+  const paths = searched
+    ? [{ node: destination, distance: searched.distance, path: searched.path }]
+    : isDemoPreview
+      ? [{ node: 'WARD_B', distance: 180, path: ['KITCHEN', 'ELEVATOR_A', 'WARD_B'] }]
+      : stops;
+  const suggestions = DESTINATIONS.filter((id) =>
+    `${NODES[id].label} ${NODES[id].sub}`.toLowerCase().includes(query.toLowerCase()));
 
   const highlighted = new Set();
   const highlightSegments = [];
@@ -64,10 +100,56 @@ export default function HospitalRouteMap({ route }) {
       highlightSegments.push(edgePoints(nodes[i], nodes[i + 1]));
     }
   }
-  const routeColor = isDemoPreview ? '#f59e0b' : '#16a34a';
+  const routeColor = isDemoPreview ? '#f59e0b' : searched ? '#2563eb' : '#16a34a';
 
   return (
     <div>
+      <div className="relative rounded-xl overflow-hidden border border-slate-300 bg-[#e8f0e8]">
+        <div className="absolute z-10 top-3 left-3 right-16 sm:right-auto sm:w-80 bg-white rounded-full shadow-lg flex items-center px-4 py-2 gap-2">
+          <span aria-hidden>🔍</span>
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search hospital: Ward B, ICU, Pharmacy…"
+            className="outline-none text-sm w-full bg-transparent" aria-label="Search hospital destination" />
+          {destination && <button className="text-slate-500" onClick={() => { setDestination(null); setQuery(''); }}>✕</button>}
+        </div>
+        {query && (
+          <div className="absolute z-10 top-14 left-3 w-80 max-w-[calc(100%-1.5rem)] bg-white rounded-xl shadow-lg overflow-hidden">
+            {suggestions.length ? suggestions.map((id) => (
+              <button key={id} className="block w-full text-left px-4 py-2 text-sm hover:bg-slate-100"
+                onClick={() => { setDestination(id); setQuery(NODES[id].label); }}>
+                📍 <b>{NODES[id].label}</b> <span className="text-slate-500">{NODES[id].sub}</span>
+              </button>
+            )) : <p className="px-4 py-2 text-sm text-slate-500">No place found inside hospital</p>}
+          </div>
+        )}
+        <div className="absolute z-10 top-3 right-3 flex flex-col bg-white rounded-lg shadow-lg overflow-hidden">
+          <button className="px-3 py-1 text-lg" onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.25).toFixed(2)))} aria-label="Zoom in">+</button>
+          <button className="px-3 py-1 text-lg border-t" onClick={() => setZoom((z) => Math.max(0.75, +(z - 0.25).toFixed(2)))} aria-label="Zoom out">−</button>
+          <button className="px-3 py-1 border-t" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }} aria-label="Reset map">◎</button>
+        </div>
+        <div className="absolute z-10 bottom-3 left-3 flex gap-1">
+          {['All floors', 'Ground', 'Ward floor'].map((f) => (
+            <button key={f} onClick={() => setFloor(f)}
+              className={`px-3 py-1 rounded-full text-xs shadow ${floor === f ? 'bg-blue-600 text-white' : 'bg-white'}`}>{f}</button>
+          ))}
+          <button onClick={() => setBlueprint((b) => !b)}
+            className={`px-3 py-1 rounded-full text-xs shadow ${blueprint ? 'bg-slate-900 text-white' : 'bg-white'}`}>Blueprint</button>
+        </div>
+        {searched && (
+          <div className="absolute z-10 bottom-12 left-3 bg-white rounded-xl shadow-lg px-4 py-3 text-sm max-w-xs">
+            <b>🧭 Directions to {NODES[destination].label}</b>
+            <div className="text-blue-700 font-semibold">{searched.distance}s · {searched.path.map((n) => NODES[n].label).join(' → ')}</div>
+            <div className="text-slate-500 text-xs">Fastest indoor route · via corridors{elevatorNote(searched.path)}</div>
+          </div>
+        )}
+        <div
+          className="cursor-grab active:cursor-grabbing touch-none"
+          onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY, pan }; }}
+          onPointerMove={(e) => { if (drag.current) setPan({ x: drag.current.pan.x + e.clientX - drag.current.x, y: drag.current.pan.y + e.clientY - drag.current.y }); }}
+          onPointerUp={() => { drag.current = null; }}
+          onPointerLeave={() => { drag.current = null; }}
+          onWheel={(e) => setZoom((z) => Math.min(2.5, Math.max(0.75, +(z + (e.deltaY < 0 ? 0.1 : -0.1)).toFixed(2))))}
+          style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: 'center', filter: blueprint ? 'invert(0.92) hue-rotate(180deg)' : undefined }}
+        >
       <svg
         viewBox="0 0 920 580"
         className="w-full h-auto rounded-xl border border-slate-300 bg-[#f8fafc]"
@@ -106,6 +188,7 @@ export default function HospitalRouteMap({ route }) {
             fill={n.fill}
             stroke={highlighted.has(id) ? routeColor : '#94a3b8'}
             strokeWidth={highlighted.has(id) ? 3.5 : 1.5}
+            opacity={floor === 'All floors' || (floor === 'Ward floor') === ['WARD_A','WARD_B','ICU_WING'].includes(id) ? 1 : 0.25}
           />
         ))}
 
@@ -139,7 +222,7 @@ export default function HospitalRouteMap({ route }) {
         {Object.entries(NODES).map(([id, n]) => {
           const active = highlighted.has(id);
           return (
-            <g key={id}>
+            <g key={id} onClick={() => DESTINATIONS.includes(id) && setDestination(id)} style={{ cursor: DESTINATIONS.includes(id) ? 'pointer' : 'default' }}>
               <circle
                 cx={n.x} cy={n.y} r={active ? 14 : 10}
                 fill={id === 'KITCHEN' ? '#dc2626' : active ? '#22c55e' : '#e2e8f0'}
@@ -180,6 +263,8 @@ export default function HospitalRouteMap({ route }) {
         <rect x="415" y="545" width="90" height="12" fill="#16a34a" />
         <text x="460" y="540" textAnchor="middle" fontSize="11" fontWeight="700" fill="#166534">MAIN ENTRANCE · मुख्य ढोका</text>
       </svg>
+        </div>
+      </div>
       <p className="text-xs text-slate-500 mt-2">
         Indoor hospital layout (Nepal) — rooms, corridors, elevator and wards inside the building, not roads.
         Grey dashed = all corridor edges Dijkstra searches (seconds);{' '}
