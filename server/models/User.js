@@ -17,7 +17,11 @@ const dietProfileSchema=new mongoose.Schema({
   clinicalNotesEncrypted:{type:String,select:false},
   medicationsEncrypted:{type:[String],default:[],select:false},
   isNPO:{type:Boolean,default:false},
-  npoReasonEncrypted:{type:String,select:false}
+  npoReasonEncrypted:{type:String,select:false},
+  diagnosisEncrypted:{type:String,select:false},
+  allergiesEncrypted:{type:[String],default:[],select:false},
+  whatToEatNotesEncrypted:{type:String,select:false},
+  recommendedMenuIds:{type:[mongoose.Schema.Types.ObjectId],default:[]}
 },{_id:false});
 
 const userSchema=new mongoose.Schema({
@@ -115,7 +119,7 @@ userSchema.set('toJSON',{transform(doc,ret){
   delete ret.recoveryPin; delete ret.recoveryPinHash; delete ret.recoveryPinLookupHash;
   delete ret.refreshTokenHash; delete ret.resetTokenHash; delete ret.resetTokenExpires; delete ret.resetAttempts; delete ret.__v;
   for(const k of Object.keys(ret)) if(/Hash$/.test(k)) delete ret[k];
-  if(ret.dietProfile){ delete ret.dietProfile.clinicalNotesEncrypted; delete ret.dietProfile.medicationsEncrypted; delete ret.dietProfile.npoReasonEncrypted; }
+  if(ret.dietProfile){ delete ret.dietProfile.clinicalNotesEncrypted; delete ret.dietProfile.medicationsEncrypted; delete ret.dietProfile.npoReasonEncrypted; delete ret.dietProfile.diagnosisEncrypted; delete ret.dietProfile.allergiesEncrypted; delete ret.dietProfile.whatToEatNotesEncrypted; }
   delete ret.avatarEncrypted; delete ret.avatarMime;
   return ret;
 }});

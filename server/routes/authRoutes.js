@@ -6,7 +6,6 @@ import { loginSchema, signupSchema, changePasswordSchema, forgotPasswordSchema, 
 import { authLimiter } from '../middleware/rateLimit.js';
 const r=Router();
 r.post('/login',authLimiter,validate(loginSchema),c.login);
-r.get('/doctors',c.doctors);
 r.post('/signup',authLimiter,validate(signupSchema),c.signup);
 r.post('/refresh',authLimiter,c.refresh);
 r.post('/logout',requireAuth,c.logout);

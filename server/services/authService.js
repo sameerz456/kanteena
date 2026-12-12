@@ -59,19 +59,11 @@ async function saveOrPinConflict(user){
   catch(e){ if(e.code===11000) throw httpError(409,'CONFLICT','This Recovery PIN is already in use. Please choose a different 6-digit Recovery PIN.'); throw e; }
 }
 export async function signup(data,res){
-  if(data.role==='patient'){
-    const doctor=await User.findById(data.assignedDoctorId);
-    if(!doctor || doctor.role!=='doctor' || !doctor.isActive) throw httpError(400,'VALIDATION_ERROR','Assigned doctor not found');
-    if(await User.findByLoginIdentifier(data.admissionId)) throw httpError(409,'CONFLICT','Admission ID already registered');
-    const user=new User({name:data.fullName,role:'patient',loginIdentifier:data.admissionId,admissionId:data.admissionId,
-      password:data.pin,recoveryPin:data.recoveryPin,wardNode:data.wardNode,bedLabel:'Bed '+data.bedNumber,assignedDoctorId:doctor._id,walletBalance:0});
-    await saveOrPinConflict(user);
-    const {accessToken}=await issueTokens(user,res);
-    return {user:user.toJSON(),accessToken};
-  }
-  if(data.role!=='visitor') throw httpError(403,'FORBIDDEN','Staff accounts are created by Admin only');
   if(await User.findByLoginIdentifier(data.email)) throw httpError(409,'CONFLICT','Email already registered');
-  const user=new User({name:data.fullName,role:'visitor',loginIdentifier:data.email,email:data.email,password:data.password,recoveryPin:data.recoveryPin,walletBalance:0});
+  const user=new User({name:data.fullName,role:'visitor',loginIdentifier:data.email,email:data.email,
+    password:data.password,recoveryPin:data.recoveryPin,assignedDoctorId:null,walletBalance:0,
+    dietProfile:{dietType:'Regular',restrictions:[],forbiddenAllergens:[],allowedTextures:['liquid','soft','regular'],
+      maxSugar:9999,maxSodium:99999,maxCalories:99999,isNPO:false}});
   await saveOrPinConflict(user);
   const {accessToken}=await issueTokens(user,res);
   return {user:user.toJSON(),accessToken};

@@ -11,6 +11,7 @@ import DietPlanPage from './pages/patient/DietPlanPage.jsx';
 import PatientOrdersPage from './pages/patient/PatientOrdersPage.jsx';
 import PatientWalletPage from './pages/patient/PatientWalletPage.jsx';
 import MyPatientsPage from './pages/doctor/MyPatientsPage.jsx';
+import DoctorPatientsPage from './pages/doctor/DoctorPatientsPage.jsx';
 import DietPlannerPage from './pages/doctor/DietPlannerPage.jsx';
 import OrderMealPage from './pages/doctor/OrderMealPage.jsx';
 import ApprovalsPage from './pages/doctor/ApprovalsPage.jsx';
@@ -36,7 +37,7 @@ export default function App(){
     <Route path="/patient/wallet" element={P(['patient','visitor'],<PatientWalletPage/>)}/>
     <Route path="/patient/settings" element={P(['patient','visitor'],<AccountSettingsPage/>)}/>
     <Route path="/doctor" element={<Navigate to="/doctor/patients" replace/>}/>
-    <Route path="/doctor/patients" element={P(['doctor'],<MyPatientsPage/>)}/>
+    <Route path="/doctor/patients" element={P(['doctor'],<DoctorPatientsPage/>)}/>
     <Route path="/doctor/diet-planner" element={P(['doctor'],<DietPlannerPage/>)}/>
     <Route path="/doctor/order-meal" element={P(['doctor'],<OrderMealPage/>)}/>
     <Route path="/doctor/approvals" element={P(['doctor'],<ApprovalsPage/>)}/>

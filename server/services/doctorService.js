@@ -86,7 +86,17 @@ export async function intake(doctor,patientId){
 export async function createPatient(doctor,data){
   if(await User.findByLoginIdentifier(data.admissionId)) throw httpError(409,'CONFLICT','Admission ID already registered');
   const patient=new User({name:data.fullName,role:'patient',loginIdentifier:data.admissionId,admissionId:data.admissionId,
-    password:data.pin,recoveryPin:data.recoveryPin||String(Math.floor(100000+Math.random()*900000)),wardNode:data.wardNode,bedLabel:'Bed '+data.bedNumber,assignedDoctorId:doctor._id,walletBalance:0});
+    password:data.password||data.pin,recoveryPin:data.recoveryPin,wardNode:data.wardNode,bedLabel:'Bed '+data.bedNumber,
+    assignedDoctorId:doctor._id,walletBalance:0,
+    dietProfile:{dietType:data.dietType||'Regular',restrictions:[...(data.restrictions||[]),...(data.blockedTags||[])],
+      forbiddenAllergens:data.allergies||[],allowedTextures:data.allowedTextures||['liquid','soft','regular'],
+      maxSugar:data.maxSugar??9999,maxSodium:data.maxSodium??99999,maxCalories:data.maxCalories??99999,
+      targetVector:{calories:400,protein:25,sugar:10,sodium:500},isNPO:false,
+      diagnosisEncrypted:data.diagnosis?encrypt(data.diagnosis):undefined,
+      allergiesEncrypted:encryptArray(data.allergies||[]),
+      whatToEatNotesEncrypted:data.whatToEatNotes?encrypt(data.whatToEatNotes):undefined,
+      medicationsEncrypted:encryptArray(data.medications||[]),
+      recommendedMenuIds:data.recommendedMenuIds||[]}});
   await patient.save();
   return patient;
 }
