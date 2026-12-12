@@ -6,7 +6,7 @@ export default function DeliveryRoutePanel({ route }) {
   const stops = route.orderedStops || [];
   return (
     <div className="card">
-      <h2 className="font-bold flex items-center gap-2 mb-2"><Route />Delivery route (Dijkstra + free map)</h2>
+      <h2 className="font-bold flex items-center gap-2 mb-2"><Route />Delivery route (Dijkstra indoor hospital layout)</h2>
       <HospitalRouteMap route={route} />
       {!stops.length
         ? <p className="text-sm text-slate-500 mt-3">No OutForDelivery orders. Advance a delivery ticket to see the optimized route highlighted on the map.</p>
