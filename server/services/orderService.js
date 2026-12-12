@@ -12,6 +12,10 @@ import { VALID_TRANSITIONS } from '../constants/orderStatus.js';
 const DELIVERY_DESTINATIONS=new Set(['COUNTER_PICKUP','EMERGENCY_ER','OPD_WING','WARD_A','WARD_B','DIAGNOSTICS_LAB','MATERNITY_WARD','ICU_WING','SURGICAL_WARD','DOCTOR_CABIN_1','DOCTOR_CABIN_2']);
 import { httpError } from '../constants/errorCodes.js';
 import { emitTo } from '../sockets/kdsSocket.js';
+import Customer from '../models/customer/Customer.js';
+import CustomerOrder from '../models/customer/CustomerOrder.js';
+import CustomerWalletTransaction from '../models/customer/CustomerWalletTransaction.js';
+import { runInCustomerTransaction } from '../config/customerDb.js';
 
 export function computeRoleUrgency(user){
   if(user.role==='patient' && user.isMedicationScheduledMeal) return 10;
@@ -31,6 +35,27 @@ function broadcastOrder(order,event='kds:ticket-updated'){
 }
 
 export async function placeOrder({user,orderType,destinationNode,items,idempotencyKey}){
+  if(user.role==='customer'){
+    const menuItems=await MenuItem.find({_id:trusted({$in:items.map(i=>i.menuItemId)})});
+    const menuMap=new Map(menuItems.map(m=>[String(m._id),m]));
+    const totalAmount=items.reduce((sum,i)=>sum+(menuMap.get(String(i.menuItemId))?.price||0)*i.quantity,0);
+    const order=await retryOnConflict(()=>runInCustomerTransaction(async(session)=>{
+      const customer=await Customer.findById(user._id).session(session||null);
+      if(!customer || customer.walletBalance<totalAmount) throw httpError(402,'INSUFFICIENT_FUNDS','Insufficient funds');
+      customer.walletBalance-=totalAmount; await customer.save(session?{session}:{});
+      const [created]=await CustomerOrder.create([{
+        ticketNumber:Order.generateTicketNumber(),customerId:user._id,orderType,
+        destinationNode:destinationNode||'COUNTER_PICKUP',
+        items:items.map(i=>{const m=menuMap.get(String(i.menuItemId));return{menuItemId:m._id,name:m.name,quantity:i.quantity,unitPrice:m.price,prepTimeMins:m.prepTimeMins};}),
+        totalAmount,status:'Queued',roleUrgencyWeight:50,
+        maxPrepTimeMins:Math.max(...items.map(i=>menuMap.get(String(i.menuItemId)).prepTimeMins)),
+      }],session?{session}:{});
+      await CustomerWalletTransaction.recordTransaction({customerId:user._id,type:'debit',amount:totalAmount,balanceAfter:customer.walletBalance,remarks:`Order ${created.ticketNumber}`},session);
+      return created;
+    }));
+    emitTo('room:kitchen','kds:ticket-created',{order});
+    return {order,existing:false};
+  }
   if(user.role==='patient' && user.dietProfile?.isNPO) throw httpError(403,'NPO_FREEZE','Patient is NPO — new orders blocked');
   if(idempotencyKey){
     const existing=await Order.findOne({idempotencyKey});
@@ -169,7 +194,11 @@ export async function updateOrderStatus({user,orderId,nextStatus}){
   return order;
 }
 export async function listKitchenQueue(){
-  const orders=await Order.find({status:trusted({$in:['Queued','Preparing','DietVerified','Ready','OutForDelivery']})}).lean();
+  const clinicalOrders=await Order.find({status:trusted({$in:['Queued','Preparing','DietVerified','Ready','OutForDelivery']})}).lean();
+  let customerOrders=[];
+  try{ customerOrders=(await CustomerOrder.find({status:trusted({$in:['Queued','Preparing','Ready']})}).lean())
+    .map(o=>({...o,userId:o.customerId,initialPriorityScore:(o.roleUrgencyWeight||50)+(o.maxPrepTimeMins||10),orderSource:'customer_db'})); }catch{}
+  const orders=[...clinicalOrders,...customerOrders];
   const now=Date.now();
   const {activeQueue,wardDeliveryGroups}=buildKdsBoardState(orders,now);
   const decorate=(o)=>({...o,priorityScore:calculatePriorityScore(o,now),waitMinutes:Number(Math.max(0,(now-new Date(o.createdAt).getTime())/60000).toFixed(1))});

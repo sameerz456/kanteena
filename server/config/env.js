@@ -15,5 +15,6 @@ export const env={
   mongoUri:process.env.MONGO_URI||'mongodb://127.0.0.1:27017/medibite_kds',
   jwtAccessSecret:process.env.JWT_ACCESS_SECRET||'dev-access-secret-change-me',
   jwtRefreshSecret:process.env.JWT_REFRESH_SECRET||'dev-refresh-secret-change-me',
-  clientUrl:process.env.CLIENT_URL||'http://localhost:5173'
+  clientUrl:process.env.CLIENT_URL||'http://localhost:5173',
+  customerMongoUri:process.env.CUSTOMER_MONGO_URI||null
 };

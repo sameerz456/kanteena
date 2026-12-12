@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate,Navigate,Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import { errMsg } from '../services/api.js';
-const HOME={doctor:'/doctor/patients',patient:'/patient/menu',visitor:'/patient/menu',kitchen:'/kitchen/queue',admin:'/admin/menu'};
+const HOME={doctor:'/doctor/patients',patient:'/patient/menu',visitor:'/patient/menu',customer:'/patient/menu',kitchen:'/kitchen/queue',admin:'/admin/menu'};
 export default function LoginPage(){
   const {user,login}=useAuth(); const navigate=useNavigate();
   const [identifier,setIdentifier]=useState(''); const [password,setPassword]=useState(''); const [mode,setMode]=useState('password');

@@ -21,3 +21,4 @@ export const loginWithPinSchema=z.object({identifier:z.string().trim().min(2).ma
 export const recoverPasswordSchema=z.object({identifier:z.string().trim().min(2).max(120),recoveryPin:z.string().regex(/^\d{4,6}$/),newPassword:z.string().min(6).max(200)}).strict();
 export const changeRecoveryPinSchema=z.object({currentPassword:z.string().min(4).max(200),newRecoveryPin:z.string().regex(/^\d{4,6}$/)}).strict();
 export const setRecoveryPinSchema=z.object({currentPassword:z.string().min(4).max(200),recoveryPin:z.string().regex(/^\d{4,6}$/)}).strict();
+export const banAccountSchema=z.object({isBanned:z.boolean(),banReason:z.string().max(500).optional()}).strict();

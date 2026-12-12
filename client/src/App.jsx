@@ -31,11 +31,11 @@ export default function App(){
     <Route path="/signup" element={<SignupPage/>}/>
     <Route path="/forgot-password" element={<ForgotPasswordPage/>}/>
     <Route path="/patient" element={<Navigate to="/patient/menu" replace/>}/>
-    <Route path="/patient/menu" element={P(['patient','visitor'],<PatientMenuPage/>)}/>
-    <Route path="/patient/diet-plan" element={P(['patient','visitor'],<DietPlanPage/>)}/>
-    <Route path="/patient/orders" element={P(['patient','visitor'],<PatientOrdersPage/>)}/>
-    <Route path="/patient/wallet" element={P(['patient','visitor'],<PatientWalletPage/>)}/>
-    <Route path="/patient/settings" element={P(['patient','visitor'],<AccountSettingsPage/>)}/>
+    <Route path="/patient/menu" element={P(['patient','visitor','customer'],<PatientMenuPage/>)}/>
+    <Route path="/patient/diet-plan" element={P(['patient','visitor','customer'],<DietPlanPage/>)}/>
+    <Route path="/patient/orders" element={P(['patient','visitor','customer'],<PatientOrdersPage/>)}/>
+    <Route path="/patient/wallet" element={P(['patient','visitor','customer'],<PatientWalletPage/>)}/>
+    <Route path="/patient/settings" element={P(['patient','visitor','customer'],<AccountSettingsPage/>)}/>
     <Route path="/doctor" element={<Navigate to="/doctor/patients" replace/>}/>
     <Route path="/doctor/patients" element={P(['doctor'],<DoctorPatientsPage/>)}/>
     <Route path="/doctor/diet-planner" element={P(['doctor'],<DietPlannerPage/>)}/>

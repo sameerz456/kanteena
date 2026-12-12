@@ -1,13 +1,14 @@
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import User from '../models/User.js';
+import Customer from '../models/customer/Customer.js';
 import { env } from '../config/env.js';
 import { httpError } from '../constants/errorCodes.js';
 import { hmacHash } from '../utils/encryption.js';
 import { revokeToken } from '../utils/tokenDenylist.js';
 
 export function signAccessToken(user){
-  return jwt.sign({sub:String(user._id),role:user.role,identifier:user.loginIdentifier,jti:crypto.randomUUID()},env.jwtAccessSecret,{expiresIn:'15m'});
+  return jwt.sign({sub:String(user._id),id:String(user._id),role:user.role,identifier:user.loginIdentifier||user.email,dbScope:user.role==='customer'?'customer':'clinical',jti:crypto.randomUUID()},env.jwtAccessSecret,{expiresIn:'15m'});
 }
 export function signRefreshToken(user){
   return jwt.sign({sub:String(user._id),role:user.role},env.jwtRefreshSecret,{expiresIn:'7d'});
@@ -23,8 +24,13 @@ export async function issueTokens(user,res){
 export async function login(identifier,password,res){
   const id=String(identifier||'').trim();
   if(!id) throw httpError(400,'VALIDATION_ERROR','Identifier is required');
-  const user=await User.findByLoginIdentifier(id);
+  let user=await User.findByLoginIdentifier(id);
+  if(!user){
+    user=await Customer.findOne({emailHash:hmacHash(id)}).select('+passwordHash +fullNameEncrypted +emailEncrypted +failedLoginAttempts +lockUntil +refreshTokenHash');
+    if(user){ const j=user.toJSON(); user.name=j.name; user.loginIdentifier=j.email; }
+  }
   if(!user || !user.isActive) throw httpError(401,'UNAUTHORIZED','Invalid credentials');
+  if(user.isBanned) throw httpError(403,'ACCOUNT_BANNED','Your account has been suspended by an administrator.');
   if(await User.isUserLocked(user)) throw httpError(423,'ACCOUNT_LOCKED','Account locked. Try again later.');
   const ok=await user.matchPassword(password);
   if(!ok){ await user.recordFailedLogin(); throw httpError(401,'UNAUTHORIZED','Invalid credentials'); }
@@ -59,12 +65,11 @@ async function saveOrPinConflict(user){
   catch(e){ if(e.code===11000) throw httpError(409,'CONFLICT','This Recovery PIN is already in use. Please choose a different 6-digit Recovery PIN.'); throw e; }
 }
 export async function signup(data,res){
-  if(await User.findByLoginIdentifier(data.email)) throw httpError(409,'CONFLICT','Email already registered');
-  const user=new User({name:data.fullName,role:'visitor',loginIdentifier:data.email,email:data.email,
-    password:data.password,recoveryPin:data.recoveryPin,assignedDoctorId:null,walletBalance:0,
-    dietProfile:{dietType:'Regular',restrictions:[],forbiddenAllergens:[],allowedTextures:['liquid','soft','regular'],
-      maxSugar:9999,maxSodium:99999,maxCalories:99999,isNPO:false}});
-  await saveOrPinConflict(user);
+  const existing=await Customer.findOne({emailHash:hmacHash(data.email)});
+  if(existing) throw httpError(409,'CONFLICT','Email already registered');
+  const user=new Customer({role:'customer',password:data.password,recoveryPin:data.recoveryPin,walletBalance:0});
+  user._fullName=data.fullName; user._email=data.email.toLowerCase();
+  await user.save();
   const {accessToken}=await issueTokens(user,res);
   return {user:user.toJSON(),accessToken};
 }
@@ -78,11 +83,15 @@ async function findByBlindIndex(identifier){
   const id=String(identifier||'').trim();
   const hash=hmacHash(id);
   const { trusted }=await import('mongoose');
-  return User.findOne(trusted({$or:[{emailHash:hash},{staffIdHash:hash},{admissionIdHash:hash},{loginIdentifier:id}]}))
+  const clinical=await User.findOne(trusted({$or:[{emailHash:hash},{staffIdHash:hash},{admissionIdHash:hash},{loginIdentifier:id}]}))
     .select('+password +resetTokenHash +resetTokenExpires +resetAttempts +failedLoginAttempts +lockUntil +recoveryPinHash +recoveryPinLookupHash +refreshTokenHash');
+  if(clinical) return clinical;
+  const customer=await Customer.findOne({emailHash:hash}).select('+passwordHash +recoveryPinHash +fullNameEncrypted +emailEncrypted +failedLoginAttempts +lockUntil +refreshTokenHash');
+  if(customer){ const j=customer.toJSON(); customer.name=j.name; customer.loginIdentifier=j.email; }
+  return customer;
 }
 export async function changePassword(user,currentPassword,newPassword,res,authPayload){
-  const fresh=await User.findById(user._id).select('+password');
+  const fresh=user.role==='customer'?await Customer.findById(user._id).select('+passwordHash +fullNameEncrypted +emailEncrypted'):await User.findById(user._id).select('+password');
   if(!fresh || !(await fresh.matchPassword(currentPassword))) throw httpError(401,'UNAUTHORIZED','Current password incorrect');
   if(authPayload?.jti) revokeToken(authPayload.jti,authPayload.exp);
   fresh.password=newPassword; await fresh.save();
@@ -138,6 +147,7 @@ export async function adminResetPassword(userId,newPassword){
 export async function loginWithPin(identifier,recoveryPin,res){
   const user=await findByBlindIndex(identifier);
   if(!user || !user.isActive) throw httpError(401,'UNAUTHORIZED','Invalid credentials');
+  if(user.isBanned) throw httpError(403,'ACCOUNT_BANNED','Your account has been suspended by an administrator.');
   if(await User.isUserLocked(user)) throw httpError(423,'ACCOUNT_LOCKED','Account locked. Try again later.');
   if(!(await user.compareRecoveryPin(recoveryPin))){ await user.recordFailedLogin(); throw httpError(401,'UNAUTHORIZED','Invalid credentials'); }
   await user.resetLoginAttempts();
@@ -147,6 +157,7 @@ export async function loginWithPin(identifier,recoveryPin,res){
 export async function recoverPassword({identifier,recoveryPin,newPassword}){
   const user=await findByBlindIndex(identifier);
   if(!user || !user.isActive) throw httpError(401,'UNAUTHORIZED','Invalid credentials');
+  if(user.isBanned) throw httpError(403,'ACCOUNT_BANNED','Your account has been suspended by an administrator.');
   if(await User.isUserLocked(user)) throw httpError(423,'ACCOUNT_LOCKED','Account locked. Try again later.');
   if(!(await user.compareRecoveryPin(recoveryPin))){ await user.recordFailedLogin(); throw httpError(401,'UNAUTHORIZED','Invalid Recovery PIN'); }
   if(newPassword===recoveryPin) throw httpError(400,'VALIDATION_ERROR','New password cannot equal your Recovery PIN');
@@ -155,7 +166,7 @@ export async function recoverPassword({identifier,recoveryPin,newPassword}){
   return {message:'Password changed successfully. Please sign in with your new password.'};
 }
 export async function changeRecoveryPin(user,currentPassword,newRecoveryPin){
-  const fresh=await User.findById(user._id).select('+password +recoveryPinHash');
+  const fresh=user.role==='customer'?await Customer.findById(user._id).select('+passwordHash +recoveryPinHash'):await User.findById(user._id).select('+password +recoveryPinHash');
   if(!fresh || !(await fresh.matchPassword(currentPassword))) throw httpError(401,'UNAUTHORIZED','Current password incorrect');
   if(newRecoveryPin===currentPassword) throw httpError(400,'VALIDATION_ERROR','Recovery PIN cannot equal your password');
   fresh.recoveryPin=newRecoveryPin;

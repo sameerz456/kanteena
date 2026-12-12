@@ -19,7 +19,12 @@ export default function DoctorPatientsPage(){
     {msg && <div className="card mb-4 !py-3 text-sm">{msg}</div>}
     <div className="flex justify-between items-center mb-3"><h2 className="font-bold">My Patients</h2>
       <button className="btn-primary" onClick={()=>setOpen(true)}>+ Admit & Register Patient</button></div>
-    <PatientList patients={patients} selected={null} onSelect={()=>{}}/>
+    <div className="space-y-2">{patients.map(pat=><div key={pat._id} className="card flex justify-between items-center !py-3">
+      <span className="text-sm"><b>{pat.name}</b> · {pat.loginIdentifier} · {pat.wardNode} {pat.bedLabel||''}</span>
+      <button className="btn-ghost text-sm text-red-700" onClick={async()=>{
+        if(!window.confirm(`Delete patient ${pat.name}?`)) return;
+        try{ const {default:api}=await import('../../services/api.js'); await api.delete(`/doctor/patients/${pat._id}`); setMsg('Patient deleted.'); load(); }
+        catch(e){ setMsg(errMsg(e)); }}}>Delete Patient</button></div>)}</div>
     {open && (<div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50 overflow-auto">
       <form onSubmit={submit} className="card max-w-2xl w-full space-y-4 my-8">
         <h3 className="font-bold text-lg">Admit & Register Patient</h3>

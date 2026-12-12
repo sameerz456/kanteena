@@ -12,12 +12,12 @@ import { runInTransaction } from '../utils/dbTransaction.js';
 function presentPatient(p){ const j=p.toJSON?p.toJSON():p; if(j.dietProfile){ j.dietProfile.medications=decryptArray(p.dietProfile?.medicationsEncrypted||[]); j.dietProfile.npoReason=decrypt(p.dietProfile?.npoReasonEncrypted)||''; } return j; }
 
 export async function listPatients(doctor){
-  const patients=await User.find({role:'patient',assignedDoctorId:doctor._id}).sort({name:1}).select('+dietProfile.medicationsEncrypted +dietProfile.npoReasonEncrypted'); return patients.map(presentPatient);
+  const patients=await User.find({role:'patient',registeredByDoctorId:doctor._id}).sort({name:1}).select('+dietProfile.medicationsEncrypted +dietProfile.npoReasonEncrypted'); return patients.map(presentPatient);
 }
 export async function assignDiet(doctor,patientId,diet){
   const patient=await User.findById(patientId).select('+dietProfile.medicationsEncrypted +dietProfile.npoReasonEncrypted');
   if(!patient || patient.role!=='patient') throw httpError(404,'NOT_FOUND','Patient not found');
-  if(String(patient.assignedDoctorId)!==String(doctor._id))
+  if(String(patient.registeredByDoctorId||patient.assignedDoctorId)!==String(doctor._id))
     throw httpError(403,'FORBIDDEN','Diet profile only editable by assigned doctor');
   const {medications=[],npoReason,clinicalNotes,...rest}=diet;
   patient.dietProfile={...rest,medicationsEncrypted:encryptArray(medications),npoReasonEncrypted:npoReason?encrypt(npoReason):undefined,clinicalNotes};
@@ -39,7 +39,7 @@ export async function assignDiet(doctor,patientId,diet){
   return patient;
 }
 export async function listApprovals(doctor){
-  const patients=await User.find({assignedDoctorId:doctor._id}).select('_id').lean();
+  const patients=await User.find({registeredByDoctorId:doctor._id}).select('_id').lean();
   return Order.find({status:'PendingApproval',userId:trusted({$in:patients.map(p=>p._id)})}).sort({createdAt:1});
 }
 export async function decideApproval(doctor,orderId,decision,reason){
@@ -47,7 +47,7 @@ export async function decideApproval(doctor,orderId,decision,reason){
   if(!order) throw httpError(404,'NOT_FOUND','Order not found');
   if(order.status!=='PendingApproval') throw httpError(400,'INVALID_STATUS_TRANSITION','Order is not pending approval');
   const patient=await User.findById(order.userId);
-  if(!patient || String(patient.assignedDoctorId)!==String(doctor._id))
+  if(!patient || String(patient.registeredByDoctorId||patient.assignedDoctorId)!==String(doctor._id))
     throw httpError(403,'FORBIDDEN','Not your patient');
   if(decision==='approve'){
     order.doctorApprovalBy=doctor._id; order.requiresDoctorApproval=false;
@@ -66,7 +66,7 @@ export async function decideApproval(doctor,orderId,decision,reason){
 export async function intake(doctor,patientId){
   const patient=await User.findById(patientId);
   if(!patient || patient.role!=='patient') throw httpError(404,'NOT_FOUND','Patient not found');
-  if(doctor.role==='doctor' && String(patient.assignedDoctorId)!==String(doctor._id))
+  if(doctor.role==='doctor' && String(patient.registeredByDoctorId||patient.assignedDoctorId)!==String(doctor._id))
     throw httpError(403,'FORBIDDEN','Not your patient');
   const orders=await Order.find({userId:patientId,status:trusted({$nin:['Rejected']})}).sort({createdAt:-1}).lean();
   const totals={calories:0,protein:0,sugar:0,sodium:0,spent:0,orders:orders.length};
@@ -87,7 +87,7 @@ export async function createPatient(doctor,data){
   if(await User.findByLoginIdentifier(data.admissionId)) throw httpError(409,'CONFLICT','Admission ID already registered');
   const patient=new User({name:data.fullName,role:'patient',loginIdentifier:data.admissionId,admissionId:data.admissionId,
     password:data.password||data.pin,recoveryPin:data.recoveryPin,wardNode:data.wardNode,bedLabel:'Bed '+data.bedNumber,
-    assignedDoctorId:doctor._id,walletBalance:0,
+    assignedDoctorId:doctor._id,registeredByDoctorId:doctor._id,walletBalance:0,
     dietProfile:{dietType:data.dietType||'Regular',restrictions:[...(data.restrictions||[]),...(data.blockedTags||[])],
       forbiddenAllergens:data.allergies||[],allowedTextures:data.allowedTextures||['liquid','soft','regular'],
       maxSugar:data.maxSugar??9999,maxSodium:data.maxSodium??99999,maxCalories:data.maxCalories??99999,
@@ -99,4 +99,19 @@ export async function createPatient(doctor,data){
       recommendedMenuIds:data.recommendedMenuIds||[]}});
   await patient.save();
   return patient;
+}
+export async function assertDoctorOwnsPatient(doctorId,patientId){
+  const patient=await User.findById(patientId);
+  if(!patient || patient.role!=='patient') throw httpError(404,'NOT_FOUND','Patient not found');
+  if(String(patient.registeredByDoctorId||patient.assignedDoctorId)!==String(doctorId))
+    throw httpError(403,'FORBIDDEN','Not your registered patient');
+  return patient;
+}
+export async function deletePatient(doctor,patientId){
+  const patient=await assertDoctorOwnsPatient(doctor._id,patientId);
+  const active=await Order.countDocuments({userId:patient._id,status:trusted({$in:['Queued','Preparing','OutForDelivery']})});
+  if(active) throw httpError(409,'CONFLICT','Patient has active kitchen orders');
+  await User.deleteOne({_id:patient._id});
+  console.log('Patient deleted by doctor',String(doctor._id),String(patient._id));
+  return {success:true};
 }

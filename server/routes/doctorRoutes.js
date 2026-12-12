@@ -12,4 +12,5 @@ r.post('/diet/:patientId',validate(dietProfileSchema),c.assignDiet);
 r.get('/approvals',c.approvals);
 r.patch('/approvals/:orderId',validate(approvalSchema),c.decide);
 r.get('/intake/:patientId',c.intake);
+r.delete('/patients/:id',c.deletePatient);
 export default r;

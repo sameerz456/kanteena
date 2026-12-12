@@ -6,3 +6,4 @@ export const assignDiet=wrap(async(req,res)=>res.json({patient:await doctorServi
 export const approvals=wrap(async(req,res)=>res.json({approvals:await doctorService.listApprovals(req.user)}));
 export const decide=wrap(async(req,res)=>res.json({order:await doctorService.decideApproval(req.user,req.params.orderId,req.body.decision,req.body.reason)}));
 export const intake=wrap(async(req,res)=>res.json(await doctorService.intake(req.user,req.params.patientId)));
+export const deletePatient=wrap(async(req,res)=>res.json(await doctorService.deletePatient(req.user,req.params.id)));

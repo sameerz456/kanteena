@@ -41,6 +41,10 @@ const userSchema=new mongoose.Schema({
   bedLabel:{type:String},
   isMedicationScheduledMeal:{type:Boolean,default:false},
   assignedDoctorId:{type:mongoose.Schema.Types.ObjectId,ref:'User',default:null,index:true},
+  registeredByDoctorId:{type:mongoose.Schema.Types.ObjectId,ref:'User',default:null,index:true},
+  isBanned:{type:Boolean,default:false,index:true},
+  banReasonEncrypted:{type:String,select:false},
+  bannedAt:{type:Date,default:null},
   specialization:{type:String,trim:true},
   avatarEncrypted:{type:String,select:false},
   avatarMime:{type:String,select:false},
@@ -120,7 +124,7 @@ userSchema.set('toJSON',{transform(doc,ret){
   delete ret.refreshTokenHash; delete ret.resetTokenHash; delete ret.resetTokenExpires; delete ret.resetAttempts; delete ret.__v;
   for(const k of Object.keys(ret)) if(/Hash$/.test(k)) delete ret[k];
   if(ret.dietProfile){ delete ret.dietProfile.clinicalNotesEncrypted; delete ret.dietProfile.medicationsEncrypted; delete ret.dietProfile.npoReasonEncrypted; delete ret.dietProfile.diagnosisEncrypted; delete ret.dietProfile.allergiesEncrypted; delete ret.dietProfile.whatToEatNotesEncrypted; }
-  delete ret.avatarEncrypted; delete ret.avatarMime;
+  delete ret.avatarEncrypted; delete ret.avatarMime; delete ret.banReasonEncrypted;
   return ret;
 }});
 export const User=mongoose.models.User||mongoose.model('User',userSchema);
