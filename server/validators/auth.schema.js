@@ -13,7 +13,10 @@ export const visitorSignupSchema=z.object({
 }).strict();
 // Staff (doctor/kitchen/admin) self-signup is forbidden; admin creates them.
 export const signupSchema=z.discriminatedUnion('role',[patientSignupSchema,visitorSignupSchema]);
-export const changePasswordSchema=z.object({currentPassword:z.string().min(1).max(200),newPassword:strongPassword}).strict();
+export const changePasswordSchema=z.object({currentPassword:z.string().min(4).max(200),newPassword:z.string().min(6).max(200)}).strict();
+export const forgotPasswordSchema=z.object({identifier:z.string().trim().min(2).max(120)}).strict();
+export const resetPasswordSchema=z.object({identifier:z.string().trim().min(2).max(120),resetCode:z.string().length(6),newPassword:z.string().min(6).max(200)}).strict();
+export const adminResetPasswordSchema=z.object({newPassword:z.string().min(6).max(200)}).strict();
 export const staffCreateSchema=z.object({
   role:z.enum(['doctor','kitchen','admin']), fullName:z.string().trim().min(2).max(100),
   staffId:z.string().trim().min(3).max(50), email:z.string().trim().email().max(200),

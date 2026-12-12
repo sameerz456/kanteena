@@ -3,6 +3,7 @@ import ProtectedRoute from './components/common/ProtectedRoute.jsx';
 import PublicMenuPage from './pages/PublicMenuPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import SignupPage from './pages/SignupPage.jsx';
+import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import AccountSettingsPage from './pages/AccountSettingsPage.jsx';
 import AdminStaffPage from './pages/AdminStaffPage.jsx';
 import PatientMenuPage from './pages/patient/PatientMenuPage.jsx';
@@ -27,6 +28,7 @@ export default function App(){
     <Route path="/menu" element={<PublicMenuPage/>}/>
     <Route path="/login" element={<LoginPage/>}/>
     <Route path="/signup" element={<SignupPage/>}/>
+    <Route path="/forgot-password" element={<ForgotPasswordPage/>}/>
     <Route path="/patient" element={<Navigate to="/patient/menu" replace/>}/>
     <Route path="/patient/menu" element={P(['patient','visitor'],<PatientMenuPage/>)}/>
     <Route path="/patient/diet-plan" element={P(['patient','visitor'],<DietPlanPage/>)}/>

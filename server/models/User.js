@@ -43,7 +43,10 @@ const userSchema=new mongoose.Schema({
   dietProfile:{type:dietProfileSchema,default:null},
   failedLoginAttempts:{type:Number,default:0,select:false},
   lockUntil:{type:Date,default:null,select:false},
-  refreshTokenHash:{type:String,default:null,select:false}
+  refreshTokenHash:{type:String,default:null,select:false},
+  resetTokenHash:{type:String,default:null,select:false},
+  resetTokenExpires:{type:Date,default:null,select:false},
+  resetAttempts:{type:Number,default:0,select:false}
 },{timestamps:true,strict:'throw'});
 
 userSchema.pre('validate',function(next){
@@ -58,7 +61,8 @@ userSchema.pre('validate',function(next){
 });
 userSchema.pre('save',async function(next){
   if(this.isModified('password') && !this.password.startsWith('$2')){
-    this.password=await bcrypt.hash(this.password,10);
+    this.password=await bcrypt.hash(this.password,12);
+    this.resetTokenHash=null; this.resetTokenExpires=null; this.resetAttempts=0; this.failedLoginAttempts=0; this.lockUntil=null;
   }
   next();
 });
@@ -93,7 +97,7 @@ userSchema.statics.atomicTopUpWallet=function(id,amount,session=null){
 };
 userSchema.set('toJSON',{transform(doc,ret){
   delete ret.password; delete ret.failedLoginAttempts; delete ret.lockUntil;
-  delete ret.refreshTokenHash; delete ret.__v;
+  delete ret.refreshTokenHash; delete ret.resetTokenHash; delete ret.resetTokenExpires; delete ret.resetAttempts; delete ret.__v;
   for(const k of Object.keys(ret)) if(/Hash$/.test(k)) delete ret[k];
   if(ret.dietProfile){ delete ret.dietProfile.clinicalNotesEncrypted; delete ret.dietProfile.medicationsEncrypted; delete ret.dietProfile.npoReasonEncrypted; }
   delete ret.avatarEncrypted; delete ret.avatarMime;

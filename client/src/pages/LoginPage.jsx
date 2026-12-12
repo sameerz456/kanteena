@@ -23,7 +23,7 @@ export default function LoginPage(){
         <div className="text-center"><h1 className="text-2xl font-bold">Sign in</h1><p className="text-sm text-slate-500">Smart hospital canteen · diet-aware kitchen display</p></div>
         <form onSubmit={submit} className="space-y-3">
           <label><span className="label">Identifier (staff / admission ID / email)</span><input required className="input" value={identifier} onChange={e=>setIdentifier(e.target.value)} placeholder="Staff / admission ID" autoComplete="username"/></label>
-          <label><span className="label">Password / PIN</span><input required type="password" autoComplete="current-password" className="input" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+          <label><span className="label flex justify-between">Password / PIN <Link className="text-[#0D9488] font-semibold" to="/forgot-password">Forgot password?</Link></span><input required type="password" autoComplete="current-password" className="input" value={password} onChange={e=>setPassword(e.target.value)}/></label>
           {error && <div className="bg-[#FEF2F2] text-[#DC2626] rounded-xl px-3 py-2 text-sm">{error}</div>}
           <button disabled={busy} className="btn-primary w-full">{busy?'Signing in…':'Sign in'}</button>
         </form>

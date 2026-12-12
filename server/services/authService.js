@@ -77,8 +77,65 @@ export async function createStaff(data){
   const user=new User({name:data.fullName,role:data.role,loginIdentifier:data.staffId,staffId:data.staffId,email:data.email,specialization:data.specialization,password:data.password,walletBalance:0});
   await user.save(); return user.toJSON();
 }
-export async function changePassword(user,currentPassword,newPassword){
+const sha256=(v)=>crypto.createHash('sha256').update(String(v)).digest('hex');
+async function findByBlindIndex(identifier){
+  const id=String(identifier||'').trim();
+  const hash=hmacHash(id);
+  const { trusted }=await import('mongoose');
+  return User.findOne(trusted({$or:[{emailHash:hash},{staffIdHash:hash},{admissionIdHash:hash},{loginIdentifier:id}]}))
+    .select('+password +resetTokenHash +resetTokenExpires +resetAttempts +failedLoginAttempts +lockUntil');
+}
+export async function changePassword(user,currentPassword,newPassword,res,authPayload){
   const fresh=await User.findById(user._id).select('+password');
   if(!fresh || !(await fresh.matchPassword(currentPassword))) throw httpError(401,'UNAUTHORIZED','Current password incorrect');
-  fresh.password=newPassword; await fresh.save(); return {success:true};
+  if(authPayload?.jti) revokeToken(authPayload.jti,authPayload.exp);
+  fresh.password=newPassword; await fresh.save();
+  const {accessToken}=await issueTokens(fresh,res);
+  return {success:true,accessToken,user:fresh.toJSON()};
+}
+export async function forgotPassword(identifier){
+  const message='If an account matches that identifier, a 6-digit recovery code has been sent.';
+  const user=await findByBlindIndex(identifier);
+  if(user && user.isActive){
+    const code=String(crypto.randomInt(100000,1000000));
+    user.resetTokenHash=sha256(code);
+    user.resetTokenExpires=new Date(Date.now()+15*60*1000);
+    user.resetAttempts=0;
+    await user.save();
+    if(process.env.SMTP_USER && process.env.SMTP_PASS && user.email){
+      try{
+        const nodemailer=(await import('nodemailer')).default;
+        const transport=nodemailer.createTransport({host:process.env.SMTP_HOST||'smtp.gmail.com',port:Number(process.env.SMTP_PORT||587),secure:false,auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}});
+        await transport.sendMail({from:process.env.SMTP_USER,to:user.email,subject:'MediBite KDS password recovery code',text:`Your 6-digit recovery code is ${code}. It expires in 15 minutes.`});
+      }catch(e){ console.error('Password reset email failed'); }
+    } else if(process.env.NODE_ENV!=='production'){
+      console.log(`[DEV PASSWORD RESET] Identifier: ${identifier} | Code: ${code}`);
+    }
+  }
+  return {message};
+}
+export async function resetPassword(identifier,resetCode,newPassword){
+  const user=await findByBlindIndex(identifier);
+  if(!user || !user.resetTokenHash || !user.resetTokenExpires || user.resetTokenExpires.getTime()<=Date.now())
+    throw httpError(400,'VALIDATION_ERROR','Invalid or expired recovery code');
+  user.resetAttempts=(user.resetAttempts||0)+1;
+  if(user.resetAttempts>5){
+    user.resetTokenHash=null; user.resetTokenExpires=null; await user.save();
+    throw httpError(429,'RATE_LIMITED','Too many reset attempts. Request a new code.');
+  }
+  const expected=Buffer.from(user.resetTokenHash,'hex');
+  const actual=Buffer.from(sha256(resetCode),'hex');
+  if(expected.length!==actual.length || !crypto.timingSafeEqual(expected,actual)){
+    await user.save();
+    throw httpError(400,'VALIDATION_ERROR','Invalid or expired recovery code');
+  }
+  user.password=newPassword;
+  await user.save();
+  return {message:'Password reset successful. Please sign in with your new password.'};
+}
+export async function adminResetPassword(userId,newPassword){
+  const user=await User.findById(userId).select('+password');
+  if(!user) throw httpError(404,'NOT_FOUND','User not found');
+  user.password=newPassword; await user.save();
+  return {success:true,user:user.toJSON()};
 }
