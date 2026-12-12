@@ -8,7 +8,7 @@ export const signup=wrap(async(req,res)=>{ const r=await authService.signup(req.
 export const changePassword=wrap(async(req,res)=>res.json(await authService.changePassword(req.user,req.body.currentPassword,req.body.newPassword,res,req.auth)));
 export const loginWithPin=wrap(async(req,res)=>res.json(await authService.loginWithPin(req.body.identifier,req.body.recoveryPin,res)));
 export const recoverPassword=wrap(async(req,res)=>res.json(await authService.recoverPassword(req.body)));
-export const changeRecoveryPin=wrap(async(req,res)=>res.json(await authService.changeRecoveryPin(req.user,req.body.currentPassword,req.body.newRecoveryPin)));
+export const changeRecoveryPin=wrap(async(req,res)=>res.json(await authService.changeRecoveryPin(req.user,req.body.currentPassword,req.body.newRecoveryPin||req.body.recoveryPin)));
 export const forgotPassword=wrap(async(req,res)=>res.json(await authService.forgotPassword(req.body.identifier)));
 export const resetPassword=wrap(async(req,res)=>res.json(await authService.resetPassword(req.body.identifier,req.body.resetCode,req.body.newPassword)));
 export const me=wrap(async(req,res)=>{ res.json({user:req.user.toJSON()}); });

@@ -15,8 +15,8 @@ export default function AdminStaffPage(){
     <label><span className="label">Role</span><select className="input" value={f.role} onChange={set('role')}>
       <option value="doctor">Doctor</option><option value="kitchen">Kitchen Staff</option><option value="admin">Admin</option></select></label>
     {['fullName','staffId','email','specialization'].map(k=><label key={k}><span className="label capitalize">{k}</span><input required={k!=='specialization'} className="input" value={f[k]} onChange={set(k)}/></label>)}
-    <label><span className="label">Initial 6-Digit Recovery PIN</span>
-      <span className="flex gap-2"><input required maxLength={6} inputMode="numeric" pattern="[0-9]{6}" className="input font-mono" value={f.recoveryPin} onChange={set('recoveryPin')}/>
+    <label><span className="label">Initial Recovery PIN (4–6 digits)</span>
+      <span className="flex gap-2"><input required maxLength={6} inputMode="numeric" pattern="[0-9]{4,6}" className="input font-mono" value={f.recoveryPin} onChange={set('recoveryPin')}/>
       <button type="button" className="btn-ghost whitespace-nowrap" onClick={()=>setF({...f,recoveryPin:String(Math.floor(100000+Math.random()*900000))})}>Generate Unique PIN</button></span></label>
     <label><span className="label">Strong password</span><input required type="password" className="input" value={f.password} onChange={set('password')}/></label>
     {msg && <div className="text-sm">{msg}</div>}

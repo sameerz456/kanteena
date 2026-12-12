@@ -18,13 +18,13 @@ function check(name,cond){ total++; if(cond){passed++;console.log('✅',name);}e
 await connectDB();
 await Promise.all([User.deleteMany({}),MenuItem.deleteMany({}),Order.deleteMany({}),WalletTransaction.deleteMany({})]);
 
-const doctor=await User.create({name:'Dr. Anisha Sharma',role:'doctor',loginIdentifier:'DOC-101',staffId:'DOC-101',email:'doctor@medibite.local',specialization:'Internal Medicine',password:PW,walletBalance:1500,wardNode:'DOCTOR_CABIN_1',recoveryPin:'111222'});
-const kitchen=await User.create({name:'Kitchen Team',role:'kitchen',loginIdentifier:'KIT-01',staffId:'KIT-01',password:PW,walletBalance:0,wardNode:'KITCHEN',recoveryPin:'222333'});
-const admin=await User.create({name:'Canteen Admin',role:'admin',loginIdentifier:'ADM-01',staffId:'ADM-01',password:PW,walletBalance:0,wardNode:'COUNTER_PICKUP',recoveryPin:'333444'});
+const doctor=await User.create({name:'Dr. Anisha Sharma',role:'doctor',loginIdentifier:'DOC-101',staffId:'DOC-101',email:'doctor@medibite.local',specialization:'Internal Medicine',password:PW,walletBalance:1500,wardNode:'DOCTOR_CABIN_1',recoveryPin:'123456'});
+const kitchen=await User.create({name:'Kitchen Team',role:'kitchen',loginIdentifier:'KIT-01',staffId:'KIT-01',password:PW,walletBalance:0,wardNode:'KITCHEN',recoveryPin:'123456'});
+const admin=await User.create({name:'Canteen Admin',role:'admin',loginIdentifier:'ADM-01',staffId:'ADM-01',password:PW,walletBalance:0,wardNode:'COUNTER_PICKUP',recoveryPin:'123456'});
 const diabeticDiet={dietType:'Diabetic / Low-Sugar',restrictions:['high_sugar','fried'],forbiddenAllergens:['peanuts'],allowedTextures:['soft','regular'],maxSugar:6,maxSodium:600,maxCalories:600,targetVector:{calories:400,protein:28,sugar:3,sodium:350}};
 const postOpDiet={dietType:'Liquid / Soft Post-Op',restrictions:['fried','spicy'],forbiddenAllergens:[],allowedTextures:['liquid','soft'],maxSugar:20,maxSodium:800,maxCalories:500,targetVector:{calories:250,protein:15,sugar:5,sodium:300}};
-const ramesh=await User.create({name:'Ramesh Kumar',role:'patient',loginIdentifier:'ADM-2026-01',admissionId:'ADM-2026-01',password:PIN,walletBalance:2000,wardNode:'WARD_B',bedLabel:'Bed 12',isMedicationScheduledMeal:true,assignedDoctorId:doctor._id,dietProfile:diabeticDiet,recoveryPin:'444555'});
-const sita=await User.create({name:'Sita Devi',role:'patient',loginIdentifier:'ADM-2026-02',admissionId:'ADM-2026-02',password:PIN,walletBalance:1200,wardNode:'ICU_WING',bedLabel:'ICU-04',assignedDoctorId:doctor._id,dietProfile:postOpDiet,recoveryPin:'555666'});
+const ramesh=await User.create({name:'Ramesh Kumar',role:'patient',loginIdentifier:'ADM-2026-01',admissionId:'ADM-2026-01',password:PIN,walletBalance:2000,wardNode:'WARD_B',bedLabel:'Bed 12',isMedicationScheduledMeal:true,assignedDoctorId:doctor._id,dietProfile:diabeticDiet,recoveryPin:'123456'});
+const sita=await User.create({name:'Sita Devi',role:'patient',loginIdentifier:'ADM-2026-02',admissionId:'ADM-2026-02',password:PIN,walletBalance:1200,wardNode:'ICU_WING',bedLabel:'ICU-04',assignedDoctorId:doctor._id,dietProfile:postOpDiet,recoveryPin:'123456'});
 
 const menuData=[
  {name:'Steamed Khichdi',description:'Soft rice-lentil khichdi, diabetic friendly',category:'Therapeutic / Diet',price:180,prepTimeMins:12,stockCount:40,texture:'soft',nutritionVector:{calories:380,protein:30,sugar:2,sodium:280},tags:['diabetic_friendly','low_sodium'],allergens:[]},

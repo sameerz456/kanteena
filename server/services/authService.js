@@ -152,30 +152,21 @@ export async function loginWithPin(identifier,recoveryPin,res){
   const {accessToken}=await issueTokens(user,res);
   return {user:user.toJSON(),accessToken};
 }
-export async function recoverPassword({identifier,currentRecoveryPin,newPassword,newRecoveryPin}){
+export async function recoverPassword({identifier,recoveryPin,newPassword}){
   const user=await findByBlindIndex(identifier);
   if(!user || !user.isActive) throw httpError(401,'UNAUTHORIZED','Invalid credentials');
   if(await User.isUserLocked(user)) throw httpError(423,'ACCOUNT_LOCKED','Account locked. Try again later.');
-  if(!(await user.compareRecoveryPin(currentRecoveryPin))){ await user.recordFailedLogin(); throw httpError(401,'UNAUTHORIZED','Invalid Recovery PIN'); }
-  if(newRecoveryPin===currentRecoveryPin) throw httpError(400,'VALIDATION_ERROR','New Recovery PIN must be different from current Recovery PIN');
-  if(newRecoveryPin===newPassword) throw httpError(400,'VALIDATION_ERROR','Recovery PIN cannot equal your password');
-  const clash=await User.findOne({recoveryPinLookupHash:hmacHash('recovery:'+newRecoveryPin)}).select('_id');
-  if(clash && String(clash._id)!==String(user._id))
-    throw httpError(409,'CONFLICT','This Recovery PIN is already in use. Please choose a different 6-digit Recovery PIN.');
-  user.password=newPassword; user.recoveryPin=newRecoveryPin;
-  user.failedLoginAttempts=0; user.lockUntil=null;
-  await saveOrPinConflict(user);
-  return {message:'Password recovered successfully. Please sign in with your new password.'};
+  if(!(await user.compareRecoveryPin(recoveryPin))){ await user.recordFailedLogin(); throw httpError(401,'UNAUTHORIZED','Invalid Recovery PIN'); }
+  if(newPassword===recoveryPin) throw httpError(400,'VALIDATION_ERROR','New password cannot equal your Recovery PIN');
+  user.password=newPassword; user.failedLoginAttempts=0; user.lockUntil=null;
+  await user.save();
+  return {message:'Password changed successfully. Please sign in with your new password.'};
 }
 export async function changeRecoveryPin(user,currentPassword,newRecoveryPin){
-  const fresh=await User.findById(user._id).select('+password +recoveryPinHash +recoveryPinLookupHash');
+  const fresh=await User.findById(user._id).select('+password +recoveryPinHash');
   if(!fresh || !(await fresh.matchPassword(currentPassword))) throw httpError(401,'UNAUTHORIZED','Current password incorrect');
-  if(await fresh.compareRecoveryPin(newRecoveryPin)) throw httpError(400,'VALIDATION_ERROR','New Recovery PIN must be different from current Recovery PIN');
   if(newRecoveryPin===currentPassword) throw httpError(400,'VALIDATION_ERROR','Recovery PIN cannot equal your password');
-  const clash=await User.findOne({recoveryPinLookupHash:hmacHash('recovery:'+newRecoveryPin)}).select('_id');
-  if(clash && String(clash._id)!==String(fresh._id))
-    throw httpError(409,'CONFLICT','This Recovery PIN is already in use. Please choose a different 6-digit Recovery PIN.');
   fresh.recoveryPin=newRecoveryPin;
-  await saveOrPinConflict(fresh);
+  await fresh.save();
   return {success:true};
 }

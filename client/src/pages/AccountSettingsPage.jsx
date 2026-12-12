@@ -21,11 +21,11 @@ export default function AccountSettingsPage(){
       <label><span className="label">Confirm New Password / PIN</span><input required type="password" className="input" value={f.confirmPassword} onChange={e=>setF({...f,confirmPassword:e.target.value})}/></label>
       <button className="btn-primary">Change password</button></form>
     <form onSubmit={async e=>{e.preventDefault();
-      try{ await api.patch('/auth/change-recovery-pin',{currentPassword:f.currentPassword,newRecoveryPin:f.newRecoveryPin}); setMsg('Recovery PIN updated.'); }
+      try{ await api.patch('/auth/recovery-pin',{currentPassword:f.currentPassword,recoveryPin:f.newRecoveryPin}); setMsg('Recovery PIN updated.'); }
       catch(err){ setMsg(errMsg(err)); }}} className="card space-y-3">
-      <h2 className="font-bold">Update 6-Digit Recovery PIN</h2>
+      <h2 className="font-bold">My Recovery PIN</h2>
       <label><span className="label">Current Password / PIN</span><input required type="password" className="input" value={f.currentPassword} onChange={e=>setF({...f,currentPassword:e.target.value})}/></label>
-      <label><span className="label">New 6-Digit Recovery PIN</span><input required maxLength={6} inputMode="numeric" pattern="[0-9]{6}" className="input font-mono" value={f.newRecoveryPin||''} onChange={e=>setF({...f,newRecoveryPin:e.target.value})}/></label>
+      <label><span className="label">My Recovery PIN (4–6 digits)</span><input required maxLength={6} inputMode="numeric" pattern="[0-9]{4,6}" className="input font-mono" value={f.newRecoveryPin||''} onChange={e=>setF({...f,newRecoveryPin:e.target.value})}/></label>
       <button className="btn-primary">Update Recovery PIN</button></form>
     <div className="card"><button className="btn-ghost text-red-700" onClick={async()=>{await logout();navigate('/login');}}>Logout</button></div>
   </main></div>);

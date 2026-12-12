@@ -49,7 +49,7 @@ const userSchema=new mongoose.Schema({
   resetAttempts:{type:Number,default:0,select:false},
   recoveryPin:{type:String,select:false},
   recoveryPinHash:{type:String,select:false},
-  recoveryPinLookupHash:{type:String,unique:true,sparse:true,select:false}
+  recoveryPinLookupHash:{type:String,select:false}
 },{timestamps:true,strict:'throw'});
 
 userSchema.pre('validate',function(next){
@@ -64,7 +64,7 @@ userSchema.pre('validate',function(next){
 });
 userSchema.pre('save',async function(next){
   if(this.recoveryPin && this.isModified('recoveryPin')){
-    if(!/^\d{6}$/.test(this.recoveryPin)) return next(new Error('Recovery PIN must be exactly 6 digits'));
+    if(!/^\d{4,6}$/.test(this.recoveryPin)) return next(new Error('Recovery PIN must be 4 to 6 digits'));
     if(this.password && !this.password.startsWith('$2') && this.recoveryPin===this.password)
       return next(new Error('Recovery PIN cannot equal your password'));
     this.recoveryPinLookupHash=hmacHash('recovery:'+this.recoveryPin);

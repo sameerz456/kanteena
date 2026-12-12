@@ -25,11 +25,11 @@ export default function LoginPage(){
         <div className="text-center"><h1 className="text-2xl font-bold">Sign in</h1><p className="text-sm text-slate-500">Smart hospital canteen · diet-aware kitchen display</p></div>
         <div className="flex gap-2">
           <button type="button" className={mode==='password'?'btn-primary flex-1':'btn-ghost flex-1'} onClick={()=>setMode('password')}>Sign in with Password</button>
-          <button type="button" className={mode==='pin'?'btn-primary flex-1':'btn-ghost flex-1'} onClick={()=>setMode('pin')}>Sign in with Recovery PIN</button>
+          <button type="button" className={mode==='pin'?'btn-primary flex-1':'btn-ghost flex-1'} onClick={()=>setMode('pin')}>Sign in with PIN</button>
         </div>
         <form onSubmit={submit} className="space-y-3">
           <label><span className="label">Identifier (staff / admission ID / email)</span><input required className="input" value={identifier} onChange={e=>setIdentifier(e.target.value)} placeholder="Staff / admission ID" autoComplete="username"/></label>
-          <label><span className="label flex justify-between">{mode==='pin'?'6-Digit Recovery PIN':'Password / PIN'} <Link className="text-[#0D9488] font-semibold" to="/forgot-password">Forgot password?</Link></span><input required type="password" autoComplete="current-password" className="input" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+          <label><span className="label flex justify-between">{mode==='pin'?'Recovery PIN (4–6 digits)':'Password / PIN'} <Link className="text-[#0D9488] font-semibold" to="/forgot-password">Forgot password? Reset with your PIN</Link></span><input required type="password" autoComplete="current-password" className="input" value={password} onChange={e=>setPassword(e.target.value)}/></label>
           {error && <div className="bg-[#FEF2F2] text-[#DC2626] rounded-xl px-3 py-2 text-sm">{error}</div>}
           <button disabled={busy} className="btn-primary w-full">{busy?'Signing in…':'Sign in'}</button>
         </form>

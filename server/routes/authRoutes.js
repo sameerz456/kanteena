@@ -2,7 +2,7 @@ import { Router } from 'express';
 import * as c from '../controllers/authController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 import { validate } from '../middleware/validate.js';
-import { loginSchema, signupSchema, changePasswordSchema, forgotPasswordSchema, resetPasswordSchema, loginWithPinSchema, recoverPasswordSchema, changeRecoveryPinSchema } from '../validators/auth.schema.js';
+import { loginSchema, signupSchema, changePasswordSchema, forgotPasswordSchema, resetPasswordSchema, loginWithPinSchema, recoverPasswordSchema, changeRecoveryPinSchema, setRecoveryPinSchema } from '../validators/auth.schema.js';
 import { authLimiter } from '../middleware/rateLimit.js';
 const r=Router();
 r.post('/login',authLimiter,validate(loginSchema),c.login);
@@ -17,4 +17,5 @@ r.post('/reset-password',authLimiter,validate(resetPasswordSchema),c.resetPasswo
 r.post('/login-pin',authLimiter,validate(loginWithPinSchema),c.loginWithPin);
 r.post('/recover-password',authLimiter,validate(recoverPasswordSchema),c.recoverPassword);
 r.patch('/change-recovery-pin',requireAuth,validate(changeRecoveryPinSchema),c.changeRecoveryPin);
+r.patch('/recovery-pin',requireAuth,validate(setRecoveryPinSchema),c.changeRecoveryPin);
 export default r;
