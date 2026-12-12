@@ -5,14 +5,15 @@ import { errMsg } from '../services/api.js';
 export default function SignupPage(){
   const navigate=useNavigate();
   const [role,setRole]=useState('patient'); const [doctors,setDoctors]=useState([]);
-  const [f,setF]=useState({fullName:'',admissionId:'',wardNode:'WARD_B',bedNumber:'',pin:'',assignedDoctorId:'',email:'',password:''});
+  const [f,setF]=useState({fullName:'',admissionId:'',wardNode:'WARD_B',bedNumber:'',pin:'',assignedDoctorId:'',email:'',password:'',recoveryPin:'',confirmRecoveryPin:''});
   const [error,setError]=useState(''); const [busy,setBusy]=useState(false);
   useEffect(()=>{ authService.doctors().then(r=>{setDoctors(r.data.doctors); if(r.data.doctors[0]) setF(p=>({...p,assignedDoctorId:r.data.doctors[0]._id}));}).catch(()=>{}); },[]);
   const set=(k)=>(e)=>setF({...f,[k]:e.target.value});
   const submit=async(e)=>{ e.preventDefault(); setBusy(true); setError('');
     const data=role==='patient'
-      ? {role,fullName:f.fullName,admissionId:f.admissionId,wardNode:f.wardNode,bedNumber:f.bedNumber,pin:f.pin,assignedDoctorId:f.assignedDoctorId}
-      : {role:'visitor',fullName:f.fullName,email:f.email,password:f.password};
+      ? {role,fullName:f.fullName,admissionId:f.admissionId,wardNode:f.wardNode,bedNumber:f.bedNumber,pin:f.pin,assignedDoctorId:f.assignedDoctorId,recoveryPin:f.recoveryPin}
+      : {role:'visitor',fullName:f.fullName,email:f.email,password:f.password,recoveryPin:f.recoveryPin};
+    if(f.recoveryPin!==f.confirmRecoveryPin){ setError('Recovery PINs do not match'); setBusy(false); return; }
     try{ await authService.signup(data); navigate('/login'); }
     catch(err){ setError(errMsg(err)); } finally{ setBusy(false); } };
   return (<div className="min-h-screen flex">
@@ -43,6 +44,9 @@ export default function SignupPage(){
             <label><span className="label">Email</span><input required type="email" className="input" value={f.email} onChange={set('email')}/></label>
             <label><span className="label">Strong password (8+, upper/lower/number)</span><input required type="password" className="input" value={f.password} onChange={set('password')}/></label>
           </>)}
+          <label><span className="label">Initial 6-Digit Recovery PIN</span><input required maxLength={6} inputMode="numeric" pattern="[0-9]{6}" className="input font-mono" value={f.recoveryPin} onChange={set('recoveryPin')}/>
+          <span className="text-xs text-slate-500">Used for instant password recovery or quick PIN login; must be unique</span></label>
+          <label><span className="label">Confirm Recovery PIN</span><input required maxLength={6} inputMode="numeric" pattern="[0-9]{6}" type="password" className="input font-mono" value={f.confirmRecoveryPin} onChange={set('confirmRecoveryPin')}/></label>
           {error && <div className="bg-[#FEF2F2] text-[#DC2626] rounded-xl px-3 py-2 text-sm">{error}</div>}
           <button disabled={busy} className="btn-primary w-full">{busy?'Creating…':'Sign up'}</button>
         </form>

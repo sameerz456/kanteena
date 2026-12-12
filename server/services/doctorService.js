@@ -86,7 +86,7 @@ export async function intake(doctor,patientId){
 export async function createPatient(doctor,data){
   if(await User.findByLoginIdentifier(data.admissionId)) throw httpError(409,'CONFLICT','Admission ID already registered');
   const patient=new User({name:data.fullName,role:'patient',loginIdentifier:data.admissionId,admissionId:data.admissionId,
-    password:data.pin,wardNode:data.wardNode,bedLabel:'Bed '+data.bedNumber,assignedDoctorId:doctor._id,walletBalance:0});
+    password:data.pin,recoveryPin:data.recoveryPin||String(Math.floor(100000+Math.random()*900000)),wardNode:data.wardNode,bedLabel:'Bed '+data.bedNumber,assignedDoctorId:doctor._id,walletBalance:0});
   await patient.save();
   return patient;
 }

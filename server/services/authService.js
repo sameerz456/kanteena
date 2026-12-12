@@ -54,28 +54,32 @@ export async function listDoctors(){
   const doctors=await User.find({role:'doctor',isActive:true}).sort({name:1}).lean();
   return doctors.map(d=>({_id:d._id,fullName:d.name,specialization:d.specialization||'General'}));
 }
+async function saveOrPinConflict(user){
+  try{ await user.save(); }
+  catch(e){ if(e.code===11000) throw httpError(409,'CONFLICT','This Recovery PIN is already in use. Please choose a different 6-digit Recovery PIN.'); throw e; }
+}
 export async function signup(data,res){
   if(data.role==='patient'){
     const doctor=await User.findById(data.assignedDoctorId);
     if(!doctor || doctor.role!=='doctor' || !doctor.isActive) throw httpError(400,'VALIDATION_ERROR','Assigned doctor not found');
     if(await User.findByLoginIdentifier(data.admissionId)) throw httpError(409,'CONFLICT','Admission ID already registered');
     const user=new User({name:data.fullName,role:'patient',loginIdentifier:data.admissionId,admissionId:data.admissionId,
-      password:data.pin,wardNode:data.wardNode,bedLabel:'Bed '+data.bedNumber,assignedDoctorId:doctor._id,walletBalance:0});
-    await user.save();
+      password:data.pin,recoveryPin:data.recoveryPin,wardNode:data.wardNode,bedLabel:'Bed '+data.bedNumber,assignedDoctorId:doctor._id,walletBalance:0});
+    await saveOrPinConflict(user);
     const {accessToken}=await issueTokens(user,res);
     return {user:user.toJSON(),accessToken};
   }
   if(data.role!=='visitor') throw httpError(403,'FORBIDDEN','Staff accounts are created by Admin only');
   if(await User.findByLoginIdentifier(data.email)) throw httpError(409,'CONFLICT','Email already registered');
-  const user=new User({name:data.fullName,role:'visitor',loginIdentifier:data.email,email:data.email,password:data.password,walletBalance:0});
-  await user.save();
+  const user=new User({name:data.fullName,role:'visitor',loginIdentifier:data.email,email:data.email,password:data.password,recoveryPin:data.recoveryPin,walletBalance:0});
+  await saveOrPinConflict(user);
   const {accessToken}=await issueTokens(user,res);
   return {user:user.toJSON(),accessToken};
 }
 export async function createStaff(data){
   if(await User.findByLoginIdentifier(data.staffId)) throw httpError(409,'CONFLICT','Staff ID already registered');
-  const user=new User({name:data.fullName,role:data.role,loginIdentifier:data.staffId,staffId:data.staffId,email:data.email,specialization:data.specialization,password:data.password,walletBalance:0});
-  await user.save(); return user.toJSON();
+  const user=new User({name:data.fullName,role:data.role,loginIdentifier:data.staffId,staffId:data.staffId,email:data.email,specialization:data.specialization,password:data.password,recoveryPin:data.recoveryPin,walletBalance:0});
+  await saveOrPinConflict(user); return user.toJSON();
 }
 const sha256=(v)=>crypto.createHash('sha256').update(String(v)).digest('hex');
 async function findByBlindIndex(identifier){
@@ -83,7 +87,7 @@ async function findByBlindIndex(identifier){
   const hash=hmacHash(id);
   const { trusted }=await import('mongoose');
   return User.findOne(trusted({$or:[{emailHash:hash},{staffIdHash:hash},{admissionIdHash:hash},{loginIdentifier:id}]}))
-    .select('+password +resetTokenHash +resetTokenExpires +resetAttempts +failedLoginAttempts +lockUntil');
+    .select('+password +resetTokenHash +resetTokenExpires +resetAttempts +failedLoginAttempts +lockUntil +recoveryPinHash +recoveryPinLookupHash +refreshTokenHash');
 }
 export async function changePassword(user,currentPassword,newPassword,res,authPayload){
   const fresh=await User.findById(user._id).select('+password');
@@ -138,4 +142,40 @@ export async function adminResetPassword(userId,newPassword){
   if(!user) throw httpError(404,'NOT_FOUND','User not found');
   user.password=newPassword; await user.save();
   return {success:true,user:user.toJSON()};
+}
+export async function loginWithPin(identifier,recoveryPin,res){
+  const user=await findByBlindIndex(identifier);
+  if(!user || !user.isActive) throw httpError(401,'UNAUTHORIZED','Invalid credentials');
+  if(await User.isUserLocked(user)) throw httpError(423,'ACCOUNT_LOCKED','Account locked. Try again later.');
+  if(!(await user.compareRecoveryPin(recoveryPin))){ await user.recordFailedLogin(); throw httpError(401,'UNAUTHORIZED','Invalid credentials'); }
+  await user.resetLoginAttempts();
+  const {accessToken}=await issueTokens(user,res);
+  return {user:user.toJSON(),accessToken};
+}
+export async function recoverPassword({identifier,currentRecoveryPin,newPassword,newRecoveryPin}){
+  const user=await findByBlindIndex(identifier);
+  if(!user || !user.isActive) throw httpError(401,'UNAUTHORIZED','Invalid credentials');
+  if(await User.isUserLocked(user)) throw httpError(423,'ACCOUNT_LOCKED','Account locked. Try again later.');
+  if(!(await user.compareRecoveryPin(currentRecoveryPin))){ await user.recordFailedLogin(); throw httpError(401,'UNAUTHORIZED','Invalid Recovery PIN'); }
+  if(newRecoveryPin===currentRecoveryPin) throw httpError(400,'VALIDATION_ERROR','New Recovery PIN must be different from current Recovery PIN');
+  if(newRecoveryPin===newPassword) throw httpError(400,'VALIDATION_ERROR','Recovery PIN cannot equal your password');
+  const clash=await User.findOne({recoveryPinLookupHash:hmacHash('recovery:'+newRecoveryPin)}).select('_id');
+  if(clash && String(clash._id)!==String(user._id))
+    throw httpError(409,'CONFLICT','This Recovery PIN is already in use. Please choose a different 6-digit Recovery PIN.');
+  user.password=newPassword; user.recoveryPin=newRecoveryPin;
+  user.failedLoginAttempts=0; user.lockUntil=null;
+  await saveOrPinConflict(user);
+  return {message:'Password recovered successfully. Please sign in with your new password.'};
+}
+export async function changeRecoveryPin(user,currentPassword,newRecoveryPin){
+  const fresh=await User.findById(user._id).select('+password +recoveryPinHash +recoveryPinLookupHash');
+  if(!fresh || !(await fresh.matchPassword(currentPassword))) throw httpError(401,'UNAUTHORIZED','Current password incorrect');
+  if(await fresh.compareRecoveryPin(newRecoveryPin)) throw httpError(400,'VALIDATION_ERROR','New Recovery PIN must be different from current Recovery PIN');
+  if(newRecoveryPin===currentPassword) throw httpError(400,'VALIDATION_ERROR','Recovery PIN cannot equal your password');
+  const clash=await User.findOne({recoveryPinLookupHash:hmacHash('recovery:'+newRecoveryPin)}).select('_id');
+  if(clash && String(clash._id)!==String(fresh._id))
+    throw httpError(409,'CONFLICT','This Recovery PIN is already in use. Please choose a different 6-digit Recovery PIN.');
+  fresh.recoveryPin=newRecoveryPin;
+  await saveOrPinConflict(fresh);
+  return {success:true};
 }

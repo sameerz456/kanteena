@@ -46,7 +46,10 @@ const userSchema=new mongoose.Schema({
   refreshTokenHash:{type:String,default:null,select:false},
   resetTokenHash:{type:String,default:null,select:false},
   resetTokenExpires:{type:Date,default:null,select:false},
-  resetAttempts:{type:Number,default:0,select:false}
+  resetAttempts:{type:Number,default:0,select:false},
+  recoveryPin:{type:String,select:false},
+  recoveryPinHash:{type:String,select:false},
+  recoveryPinLookupHash:{type:String,unique:true,sparse:true,select:false}
 },{timestamps:true,strict:'throw'});
 
 userSchema.pre('validate',function(next){
@@ -60,6 +63,14 @@ userSchema.pre('validate',function(next){
   next();
 });
 userSchema.pre('save',async function(next){
+  if(this.recoveryPin && this.isModified('recoveryPin')){
+    if(!/^\d{6}$/.test(this.recoveryPin)) return next(new Error('Recovery PIN must be exactly 6 digits'));
+    if(this.password && !this.password.startsWith('$2') && this.recoveryPin===this.password)
+      return next(new Error('Recovery PIN cannot equal your password'));
+    this.recoveryPinLookupHash=hmacHash('recovery:'+this.recoveryPin);
+    this.recoveryPinHash=await bcrypt.hash(this.recoveryPin,12);
+    this.recoveryPin=undefined;
+  }
   if(this.isModified('password') && !this.password.startsWith('$2')){
     this.password=await bcrypt.hash(this.password,12);
     this.resetTokenHash=null; this.resetTokenExpires=null; this.resetAttempts=0; this.failedLoginAttempts=0; this.lockUntil=null;
@@ -67,6 +78,10 @@ userSchema.pre('save',async function(next){
   next();
 });
 userSchema.methods.matchPassword=function(plain){ return bcrypt.compare(String(plain),this.password); };
+userSchema.methods.compareRecoveryPin=function(candidate){
+  if(!this.recoveryPinHash) return Promise.resolve(false);
+  return bcrypt.compare(String(candidate),this.recoveryPinHash);
+};
 userSchema.methods.recordFailedLogin=async function(){
   this.failedLoginAttempts=(this.failedLoginAttempts||0)+1;
   if(this.failedLoginAttempts>=5) this.lockUntil=new Date(Date.now()+15*60*1000);
@@ -97,6 +112,7 @@ userSchema.statics.atomicTopUpWallet=function(id,amount,session=null){
 };
 userSchema.set('toJSON',{transform(doc,ret){
   delete ret.password; delete ret.failedLoginAttempts; delete ret.lockUntil;
+  delete ret.recoveryPin; delete ret.recoveryPinHash; delete ret.recoveryPinLookupHash;
   delete ret.refreshTokenHash; delete ret.resetTokenHash; delete ret.resetTokenExpires; delete ret.resetAttempts; delete ret.__v;
   for(const k of Object.keys(ret)) if(/Hash$/.test(k)) delete ret[k];
   if(ret.dietProfile){ delete ret.dietProfile.clinicalNotesEncrypted; delete ret.dietProfile.medicationsEncrypted; delete ret.dietProfile.npoReasonEncrypted; }

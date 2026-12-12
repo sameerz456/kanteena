@@ -11,5 +11,5 @@ export const approvalSchema=z.object({decision:z.enum(['approve','reject']),reas
 export const createPatientSchema=z.object({
   fullName:z.string().trim().min(2).max(100), admissionId:z.string().trim().min(3).max(50),
   wardNode:z.string().trim().min(2).max(50), bedNumber:z.string().trim().min(1).max(20),
-  pin:z.string().regex(/^\d{4,6}$/)
+  pin:z.string().regex(/^\d{4,6}$/), recoveryPin:z.string().regex(/^\d{6}$/).optional()
 }).strict();
