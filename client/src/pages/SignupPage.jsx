@@ -44,7 +44,7 @@ export default function SignupPage(){
             <label><span className="label">Email</span><input required type="email" className="input" value={f.email} onChange={set('email')}/></label>
             <label><span className="label">Strong password (8+, upper/lower/number)</span><input required type="password" className="input" value={f.password} onChange={set('password')}/></label>
           </>)}
-          <label><span className="label">Create Your Recovery PIN (4–6 digits)</span><input required maxLength={6} inputMode="numeric" pattern="[0-9]{4,6}" className="input font-mono" value={f.recoveryPin} onChange={set('recoveryPin')}/>
+          <label><span className="label">Create Your Recovery PIN (4–6 digits)</span>type="password" <input required maxLength={6} inputMode="numeric" pattern="[0-9]{4,6}" type="password" className="input font-mono" value={f.recoveryPin} onChange={set('recoveryPin')}/>
           <span className="text-xs text-slate-500">Type your own 4–6 digit PIN — you will use this PIN if you ever need to reset your password</span></label>
           <label><span className="label">Confirm Recovery PIN</span><input required maxLength={6} inputMode="numeric" pattern="[0-9]{4,6}" type="password" className="input font-mono" value={f.confirmRecoveryPin} onChange={set('confirmRecoveryPin')}/></label>
           {error && <div className="bg-[#FEF2F2] text-[#DC2626] rounded-xl px-3 py-2 text-sm">{error}</div>}
