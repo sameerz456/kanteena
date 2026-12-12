@@ -3,15 +3,15 @@ import { dijkstra, dijkstraAll, dijkstraMultiStop } from '../../algorithms/wardR
 import { HOSPITAL_GRAPH } from '../../config/hospitalGraph.js';
 
 describe('dijkstra', () => {
-  it('KITCHEN → WARD_B via ELEVATOR_A = 180s', () => {
+  it('KITCHEN → WARD_B via East Stairs = 118s (mapfinal guide)', () => {
     const r = dijkstra(HOSPITAL_GRAPH, 'KITCHEN', 'WARD_B');
-    expect(r.distance).toBe(180);
-    expect(r.path).toEqual(['KITCHEN', 'ELEVATOR_A', 'WARD_B']);
+    expect(r.distance).toBe(118);
+    expect(r.path).toEqual(['KITCHEN','COUNTER_PICKUP','MAIN_LOBBY','STAIR_EAST_F0','STAIR_EAST_F1','WARD_B']);
   });
-  it('KITCHEN → WARD_A via CORRIDOR_1 = 120s', () => {
+  it('KITCHEN → WARD_A via West Stairs = 80s (mapfinal guide)', () => {
     const r = dijkstra(HOSPITAL_GRAPH, 'KITCHEN', 'WARD_A');
-    expect(r.distance).toBe(120);
-    expect(r.path).toEqual(['KITCHEN', 'CORRIDOR_1', 'WARD_A']);
+    expect(r.distance).toBe(80);
+    expect(r.path).toEqual(['KITCHEN','STAIR_WEST_F0','STAIR_WEST_F1','WARD_A']);
   });
   it('rejects negative edge weight', () => {
     const bad = { A: [{ to: 'B', weight: -5 }], B: [{ to: 'A', weight: -5 }] };
@@ -22,7 +22,7 @@ describe('dijkstra', () => {
 describe('dijkstraMultiStop', () => {
   it('orders stops nearest-first', () => {
     const r = dijkstraMultiStop(HOSPITAL_GRAPH, 'KITCHEN', ['ICU_WING', 'WARD_B', 'WARD_A']);
-    expect(r.orderedStops.map((s) => s.node)).toEqual(['WARD_A', 'WARD_B', 'ICU_WING']);
+    expect(r.orderedStops.map((s) => s.node)).toEqual(['WARD_A', 'ICU_WING', 'WARD_B']);
   });
   it('handles empty destinations', () => {
     expect(dijkstraMultiStop(HOSPITAL_GRAPH, 'KITCHEN', []).orderedStops).toEqual([]);

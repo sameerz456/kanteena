@@ -102,3 +102,49 @@ function validateGraph(graph) {
     }
   }
 }
+
+// ── mapfinal.md guide API: 3-floor graph, outage rerouting ──
+import { HOSPITAL_NODES, HOSPITAL_EDGES, resolveNodeId, buildAdjacencyList } from '../config/hospitalGraph.js';
+
+export function findShortestPath(rawStart, rawEnd, options = {}) {
+  const from = resolveNodeId(rawStart); const to = resolveNodeId(rawEnd);
+  if (!HOSPITAL_NODES[from]) throw new Error(`Invalid startNode: ${rawStart}`);
+  if (!HOSPITAL_NODES[to]) throw new Error(`Invalid endNode: ${rawEnd}`);
+  const graph = buildAdjacencyList(options);
+  const found = dijkstra(graph, from, to);
+  if (!found) return { reachable: false, from, to, totalSeconds: Infinity, estimatedMinutes: Infinity, path: [], nodes: [], steps: [] };
+  const steps = [];
+  for (let i = 0; i < found.path.length - 1; i++) {
+    const a = found.path[i]; const b = found.path[i + 1];
+    const edge = (graph[a] || []).find((e) => e.to === b);
+    steps.push({ stepNumber: i + 1, from: HOSPITAL_NODES[a], to: HOSPITAL_NODES[b], corridor: edge?.label, seconds: edge?.weight, floorChange: HOSPITAL_NODES[a].floor !== HOSPITAL_NODES[b].floor });
+  }
+  return { reachable: true, from, to, totalSeconds: found.distance, estimatedMinutes: Number((found.distance / 60).toFixed(1)), path: found.path, nodes: found.path.map((id) => HOSPITAL_NODES[id]), steps };
+}
+
+export function optimizeMultiWardRoute(destinations = [], rawStart = 'KITCHEN', options = {}) {
+  const startNode = resolveNodeId(rawStart);
+  const unvisited = new Set(destinations.map(resolveNodeId).filter((n) => n && n !== startNode && HOSPITAL_NODES[n]));
+  const stopSequence = []; const legs = []; const fullPath = [startNode]; const unreachableStops = [];
+  let current = startNode; let totalSeconds = 0;
+  while (unvisited.size) {
+    let best = null; let bestTarget = null;
+    for (const c of unvisited) { const leg = findShortestPath(current, c, options); if (leg.reachable && (!best || leg.totalSeconds < best.totalSeconds)) { best = leg; bestTarget = c; } }
+    if (!best) { unreachableStops.push(...unvisited); break; }
+    unvisited.delete(bestTarget); stopSequence.push(HOSPITAL_NODES[bestTarget]); legs.push(best);
+    totalSeconds += best.totalSeconds; fullPath.push(...best.path.slice(1)); current = bestTarget;
+  }
+  return { startNode, stopSequence, legs, fullPath, fullNodes: fullPath.map((id) => HOSPITAL_NODES[id]), totalSeconds, estimatedMinutes: Number((totalSeconds / 60).toFixed(1)), unreachableStops,
+    orderedStops: legs.map((l) => ({ node: l.to, distance: l.totalSeconds, path: l.path })), totalTimeSeconds: totalSeconds };
+}
+
+export function validateHospitalGraph() {
+  const errors = [];
+  for (const [u, v, w] of HOSPITAL_EDGES) {
+    if (!HOSPITAL_NODES[u]) errors.push(`Unknown source node in edge: ${u}`);
+    if (!HOSPITAL_NODES[v]) errors.push(`Unknown target node in edge: ${v}`);
+    if (typeof w !== 'number' || w <= 0) errors.push(`Non-positive edge weight (${w}) between ${u} and ${v}`);
+  }
+  for (const n of Object.values(HOSPITAL_NODES)) if (n.isDeliverable && !findShortestPath('KITCHEN', n.id).reachable) errors.push(`Deliverable node ${n.id} is unreachable from KITCHEN`);
+  return { valid: errors.length === 0, nodeCount: Object.keys(HOSPITAL_NODES).length, edgeCount: HOSPITAL_EDGES.length, errors };
+}

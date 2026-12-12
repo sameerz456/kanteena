@@ -1,277 +1,244 @@
-import { useMemo, useRef, useState } from 'react';
+import { useState, useMemo } from 'react';
 
-// Interactive Google-Maps-style indoor hospital map (search, pan/zoom,
-// floor selector, directions) over the documented hospital floor plan.
-// Indoor hospital layout map (Nepal hospital floor plan) for the Dijkstra
-// delivery route. This is NOT a road map: it draws the inside of the
-// hospital — kitchen, corridors, elevator, wards, ICU, doctor cabin and
-// pickup counter — as an SVG floor plan, with every corridor edge Dijkstra
-// searches (grey dashed, seconds) and the chosen shortest path highlighted
-// (green live / orange demo preview). Node names and edge weights mirror
-// server/config/hospitalGraph.js exactly.
+const MAP_NODES = {
+  KITCHEN: { id: 'KITCHEN', name: 'Main Kitchen', floor: 0, type: 'source', x: 90, y: 260 },
+  COUNTER_PICKUP: { id: 'COUNTER_PICKUP', name: 'Pickup Counter', floor: 0, type: 'pickup', x: 210, y: 260 },
+  MAIN_LOBBY: { id: 'MAIN_LOBBY', name: 'Central Atrium', floor: 0, type: 'junction', x: 350, y: 260 },
+  EMERGENCY_ER: { id: 'EMERGENCY_ER', name: 'Emergency ER', floor: 0, type: 'ward', x: 210, y: 360 },
+  OPD_WING: { id: 'OPD_WING', name: 'OPD Wing', floor: 0, type: 'ward', x: 490, y: 360 },
+  STAIR_WEST_F0: { id: 'STAIR_WEST_F0', name: 'West Stairs (G)', floor: 0, type: 'stairs', x: 170, y: 165 },
+  ELEVATOR_A_F0: { id: 'ELEVATOR_A_F0', name: 'Central Lift (G)', floor: 0, type: 'elevator', x: 350, y: 165 },
+  STAIR_EAST_F0: { id: 'STAIR_EAST_F0', name: 'East Stairs (G)', floor: 0, type: 'stairs', x: 530, y: 165 },
 
-// Node centre points on the floor plan (viewBox 0 0 920 580).
-const NODES = {
-  KITCHEN:        { x: 130, y: 455, label: 'Kitchen',        sub: 'भान्सा',        room: [35, 385, 190, 140],  fill: '#fee2e2' },
-  CORRIDOR_1:     { x: 330, y: 360, label: 'Corridor 1',     sub: 'गल्ली',         room: null,                  fill: '#e0f2fe' },
-  COUNTER_PICKUP: { x: 330, y: 490, label: 'Counter Pickup', sub: 'काउन्टर',       room: [245, 445, 170, 90],  fill: '#fef9c3' },
-  WARD_A:         { x: 140, y: 165, label: 'Ward A',         sub: 'वार्ड A',       room: [35, 95, 210, 140],   fill: '#dcfce7' },
-  ELEVATOR_A:     { x: 545, y: 330, label: 'Elevator A',     sub: 'लिफ्ट',         room: [485, 270, 120, 120], fill: '#e0e7ff' },
-  DOCTOR_CABIN_1: { x: 770, y: 465, label: 'Doctor Cabin 1', sub: 'डाक्टर कोठा',  room: [675, 405, 190, 120], fill: '#fae8ff' },
-  WARD_B:         { x: 775, y: 185, label: 'Ward B',         sub: 'वार्ड B · Bed 12', room: [670, 110, 210, 150], fill: '#dcfce7' },
-  ICU_WING:       { x: 545, y: 110, label: 'ICU Wing',       sub: 'ICU',           room: [450, 45, 190, 130],  fill: '#ffe4e6' },
+  STAIR_WEST_F1: { id: 'STAIR_WEST_F1', name: 'West Stairs (1F)', floor: 1, type: 'stairs', x: 170, y: 165 },
+  ELEVATOR_A_F1: { id: 'ELEVATOR_A_F1', name: 'Central Lift (1F)', floor: 1, type: 'elevator', x: 350, y: 165 },
+  STAIR_EAST_F1: { id: 'STAIR_EAST_F1', name: 'East Stairs (1F)', floor: 1, type: 'stairs', x: 530, y: 165 },
+  WARD_A: { id: 'WARD_A', name: 'Ward A (Beds 1-10)', floor: 1, type: 'ward', x: 170, y: 75 },
+  WARD_B: { id: 'WARD_B', name: 'Ward B (Beds 11-20)', floor: 1, type: 'ward', x: 530, y: 75 },
+  DIAGNOSTICS_LAB: { id: 'DIAGNOSTICS_LAB', name: 'Diagnostics Lab', floor: 1, type: 'ward', x: 170, y: 285 },
+  MATERNITY_WARD: { id: 'MATERNITY_WARD', name: 'Maternity Ward C', floor: 1, type: 'ward', x: 530, y: 285 },
+
+  STAIR_WEST_F2: { id: 'STAIR_WEST_F2', name: 'West Stairs (2F)', floor: 2, type: 'stairs', x: 170, y: 165 },
+  ELEVATOR_A_F2: { id: 'ELEVATOR_A_F2', name: 'Central Lift (2F)', floor: 2, type: 'elevator', x: 350, y: 165 },
+  STAIR_EAST_F2: { id: 'STAIR_EAST_F2', name: 'East Stairs (2F)', floor: 2, type: 'stairs', x: 530, y: 165 },
+  ICU_WING: { id: 'ICU_WING', name: 'ICU & Post-Op', floor: 2, type: 'ward', x: 170, y: 75 },
+  SURGICAL_WARD: { id: 'SURGICAL_WARD', name: 'Surgical Ward D', floor: 2, type: 'ward', x: 170, y: 285 },
+  DOCTOR_CABIN_1: { id: 'DOCTOR_CABIN_1', name: 'Doctor Cabin 1', floor: 2, type: 'cabin', x: 530, y: 75 },
+  DOCTOR_CABIN_2: { id: 'DOCTOR_CABIN_2', name: 'Doctor Cabin 2', floor: 2, type: 'cabin', x: 530, y: 285 },
 };
 
-// Corridor edges with elbow points so paths follow the hallways.
-const EDGES = [
-  ['KITCHEN', 'CORRIDOR_1', 30, [[130, 455], [130, 360], [330, 360]]],
-  ['KITCHEN', 'ELEVATOR_A', 60, [[130, 455], [545, 455], [545, 330]]],
-  ['CORRIDOR_1', 'ELEVATOR_A', 45, [[330, 360], [545, 360], [545, 330]]],
-  ['CORRIDOR_1', 'WARD_A', 90, [[330, 360], [330, 165], [140, 165]]],
-  ['CORRIDOR_1', 'COUNTER_PICKUP', 40, [[330, 360], [330, 490]]],
-  ['ELEVATOR_A', 'WARD_B', 120, [[545, 330], [545, 185], [775, 185]]],
-  ['ELEVATOR_A', 'ICU_WING', 150, [[545, 330], [545, 110]]],
-  ['ELEVATOR_A', 'DOCTOR_CABIN_1', 100, [[545, 330], [650, 330], [650, 465], [770, 465]]],
-  ['DOCTOR_CABIN_1', 'COUNTER_PICKUP', 80, [[770, 465], [330, 490]]],
-];
-
-const edgePoints = (a, b) => {
-  const edge = EDGES.find(([f, t]) => (f === a && t === b) || (f === b && t === a));
-  if (!edge) return [[NODES[a].x, NODES[a].y], [NODES[b].x, NODES[b].y]];
-  return edge[0] === a ? edge[3] : [...edge[3]].reverse();
+const FLOOR_EDGES = {
+  0: [
+    ['KITCHEN', 'COUNTER_PICKUP'],
+    ['KITCHEN', 'STAIR_WEST_F0'],
+    ['COUNTER_PICKUP', 'MAIN_LOBBY'],
+    ['COUNTER_PICKUP', 'EMERGENCY_ER'],
+    ['MAIN_LOBBY', 'ELEVATOR_A_F0'],
+    ['MAIN_LOBBY', 'OPD_WING'],
+    ['MAIN_LOBBY', 'STAIR_EAST_F0'],
+    ['OPD_WING', 'STAIR_EAST_F0'],
+  ],
+  1: [
+    ['STAIR_WEST_F1', 'WARD_A'],
+    ['STAIR_WEST_F1', 'DIAGNOSTICS_LAB'],
+    ['STAIR_WEST_F1', 'ELEVATOR_A_F1'],
+    ['ELEVATOR_A_F1', 'STAIR_EAST_F1'],
+    ['STAIR_EAST_F1', 'WARD_B'],
+    ['STAIR_EAST_F1', 'MATERNITY_WARD'],
+  ],
+  2: [
+    ['STAIR_WEST_F2', 'ICU_WING'],
+    ['STAIR_WEST_F2', 'SURGICAL_WARD'],
+    ['STAIR_WEST_F2', 'ELEVATOR_A_F2'],
+    ['ELEVATOR_A_F2', 'STAIR_EAST_F2'],
+    ['STAIR_EAST_F2', 'DOCTOR_CABIN_1'],
+    ['STAIR_EAST_F2', 'DOCTOR_CABIN_2'],
+  ],
 };
 
-const toPoints = (pts) => pts.map(([x, y]) => `${x},${y}`).join(' ');
-
-// Decorative rooms/labels that make it read as a Nepali hospital interior.
-const DECOR = [
-  { x: 35, y: 255, w: 150, h: 70, text: 'Emergency', sub: 'आपतकालीन', fill: '#fff7ed' },
-  { x: 255, y: 95, w: 150, h: 80, text: 'Pharmacy', sub: 'फार्मेसी', fill: '#f0fdf4' },
-  { x: 255, y: 200, w: 150, h: 70, text: 'Nursing Station', sub: 'नर्सिङ', fill: '#eff6ff' },
-  { x: 450, y: 445, w: 150, h: 80, text: 'Waiting Area', sub: 'प्रतीक्षा', fill: '#fafaf9' },
-  { x: 670, y: 300, w: 210, h: 70, text: 'Reception / Billing', sub: 'दर्ता / बिलिङ', fill: '#fffbeb' },
-];
-
-
-const DESTINATIONS = ['WARD_B','WARD_A','ICU_WING','DOCTOR_CABIN_1','COUNTER_PICKUP'];
-const elevatorNote = (path) => path.includes('ELEVATOR_A') ? ' + Elevator A' : '';
-function dijkstra(from, to) {
-  const dist = { [from]: 0 }; const prev = {}; const visited = new Set();
-  while (true) {
-    let u = null; let best = Infinity;
-    for (const [n, d] of Object.entries(dist)) if (!visited.has(n) && d < best) { best = d; u = n; }
-    if (!u || u === to) break;
-    visited.add(u);
-    for (const [a, b, w] of EDGES) {
-      const v = a === u ? b : b === u ? a : null;
-      if (v && (dist[v] === undefined || dist[u] + w < dist[v])) { dist[v] = dist[u] + w; prev[v] = u; }
-    }
-  }
-  const path = [to]; let cur = to;
-  while (cur !== from && prev[cur]) { cur = prev[cur]; path.unshift(cur); }
-  return { path, distance: dist[to] };
+const EDGE_WEIGHTS = { 'KITCHEN-COUNTER_PICKUP':15,'KITCHEN-STAIR_WEST_F0':25,'COUNTER_PICKUP-MAIN_LOBBY':20,'COUNTER_PICKUP-EMERGENCY_ER':30,'MAIN_LOBBY-ELEVATOR_A_F0':18,'MAIN_LOBBY-OPD_WING':32,'MAIN_LOBBY-STAIR_EAST_F0':28,'OPD_WING-STAIR_EAST_F0':25,'STAIR_WEST_F0-STAIR_WEST_F1':35,'ELEVATOR_A_F0-ELEVATOR_A_F1':45,'STAIR_EAST_F0-STAIR_EAST_F1':35,'STAIR_WEST_F1-WARD_A':20,'STAIR_WEST_F1-DIAGNOSTICS_LAB':24,'STAIR_WEST_F1-ELEVATOR_A_F1':26,'ELEVATOR_A_F1-STAIR_EAST_F1':26,'STAIR_EAST_F1-WARD_B':20,'STAIR_EAST_F1-MATERNITY_WARD':24,'STAIR_WEST_F1-STAIR_WEST_F2':35,'ELEVATOR_A_F1-ELEVATOR_A_F2':40,'STAIR_EAST_F1-STAIR_EAST_F2':35,'STAIR_WEST_F2-ICU_WING':22,'STAIR_WEST_F2-SURGICAL_WARD':24,'STAIR_WEST_F2-ELEVATOR_A_F2':26,'ELEVATOR_A_F2-STAIR_EAST_F2':26,'STAIR_EAST_F2-DOCTOR_CABIN_1':18,'STAIR_EAST_F2-DOCTOR_CABIN_2':22 };
+const ALL_EDGES = Object.keys(EDGE_WEIGHTS).map((k) => k.split('-'));
+function clientRoute(to) {
+  const dist = { KITCHEN: 0 }; const prev = {}; const done = new Set();
+  while (true) { let u = null; let best = Infinity;
+    for (const [n, d] of Object.entries(dist)) if (!done.has(n) && d < best) { best = d; u = n; }
+    if (!u || u === to) break; done.add(u);
+    for (const [a, b] of ALL_EDGES) { const v = a === u ? b : b === u ? a : null;
+      if (v) { const nd = dist[u] + EDGE_WEIGHTS[[a, b].sort().join('-')] || dist[u] + EDGE_WEIGHTS[`${a}-${b}`] || dist[u] + EDGE_WEIGHTS[`${b}-${a}`];
+        if (dist[v] === undefined || nd < dist[v]) { dist[v] = nd; prev[v] = u; } } } }
+  const path = [to]; let c = to; while (c !== 'KITCHEN' && prev[c]) { c = prev[c]; path.unshift(c); }
+  return { fullPath: path, stopSequence: [MAP_NODES[to]], totalSeconds: dist[to], estimatedMinutes: Number((dist[to] / 60).toFixed(1)) };
 }
-
 export default function HospitalRouteMap({ route }) {
-  const stops = route?.orderedStops || [];
   const [query, setQuery] = useState('');
-  const [destination, setDestination] = useState(null);
+  const [searched, setSearched] = useState(null);
   const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [floor, setFloor] = useState('All floors');
-  const [blueprint, setBlueprint] = useState(false);
-  const drag = useRef(null);
-  const searched = useMemo(() => destination ? dijkstra('KITCHEN', destination) : null, [destination]);
-  const isDemoPreview = stops.length === 0 && !searched;
-  const paths = searched
-    ? [{ node: destination, distance: searched.distance, path: searched.path }]
-    : isDemoPreview
-      ? [{ node: 'WARD_B', distance: 180, path: ['KITCHEN', 'ELEVATOR_A', 'WARD_B'] }]
-      : stops;
-  const suggestions = DESTINATIONS.filter((id) =>
-    `${NODES[id].label} ${NODES[id].sub}`.toLowerCase().includes(query.toLowerCase()));
+  const live = route?.routePlan;
+  const routeData = searched || (live?.fullPath?.length > 1 ? live : clientRoute('WARD_B'));
+  const [selectedFloor, setSelectedFloor] = useState(0);
 
-  const highlighted = new Set();
-  const highlightSegments = [];
-  for (const stop of paths) {
-    const nodes = stop.path || [];
-    nodes.forEach((n) => highlighted.add(n));
-    for (let i = 0; i < nodes.length - 1; i += 1) {
-      highlightSegments.push(edgePoints(nodes[i], nodes[i + 1]));
+  const fullPath = routeData?.fullPath || [];
+  const stopSequence = routeData?.stopSequence || [];
+  const stopOrderMap = useMemo(() => {
+    const map = {};
+    stopSequence.forEach((stop, idx) => {
+      map[stop.id] = idx + 1;
+    });
+    return map;
+  }, [stopSequence]);
+
+  const activeSegments = useMemo(() => {
+    const segments = [];
+    for (let i = 0; i < fullPath.length - 1; i++) {
+      const a = MAP_NODES[fullPath[i]];
+      const b = MAP_NODES[fullPath[i + 1]];
+      if (a && b && a.floor === selectedFloor && b.floor === selectedFloor) {
+        segments.push([a, b]);
+      }
     }
-  }
-  const routeColor = isDemoPreview ? '#f59e0b' : searched ? '#2563eb' : '#16a34a';
+    return segments;
+  }, [fullPath, selectedFloor]);
+
+  const floorNodes = Object.values(MAP_NODES).filter((n) => n.floor === selectedFloor);
 
   return (
-    <div>
-      <div className="relative rounded-xl overflow-hidden border border-slate-300 bg-[#e8f0e8]">
-        <div className="absolute z-10 top-3 left-3 right-16 sm:right-auto sm:w-80 bg-white rounded-full shadow-lg flex items-center px-4 py-2 gap-2">
-          <span aria-hidden>🔍</span>
-          <input value={query} onChange={(e) => { setQuery(e.target.value); setDestination(null); }} placeholder="Search hospital: Ward B, ICU, Pharmacy…"
-            className="outline-none text-sm w-full bg-transparent" aria-label="Search hospital destination" />
-          {destination && <button className="text-slate-500" onClick={() => { setDestination(null); setQuery(''); }}>✕</button>}
+    <div className="bg-slate-900 text-slate-100 rounded-xl border border-slate-700 p-4 shadow-lg">
+      <div className="relative mb-3">
+        <input value={query} onChange={(e) => { setQuery(e.target.value); setSearched(null); }} placeholder="🔍 Search hospital: Ward B, ICU, OPD, Emergency…" className="w-full rounded-full px-4 py-2 text-sm text-slate-900 outline-none" aria-label="Search hospital destination" />
+        {query && !searched && <div className="absolute z-10 mt-1 w-full bg-white text-slate-900 rounded-xl shadow-lg overflow-hidden">
+          {Object.values(MAP_NODES).filter((n) => ['ward','cabin','pickup'].includes(n.type) && n.name.toLowerCase().includes(query.toLowerCase())).map((n) => (
+            <button key={n.id} className="block w-full text-left px-4 py-2 text-sm hover:bg-slate-100" onClick={() => { setSearched(clientRoute(n.id)); setQuery(n.name); setSelectedFloor(n.floor); }}>📍 <b>{n.name}</b> <span className="text-slate-500">Floor {n.floor}</span></button>))}
+        </div>}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h3 className="text-lg font-bold text-emerald-400">
+            Dijkstra Multi-Ward Delivery Map
+          </h3>
+          <p className="text-xs text-slate-400">
+            Total Est. Transit: <span className="text-white font-semibold">{routeData?.totalSeconds ?? 0}s</span> ({routeData?.estimatedMinutes ?? 0} min)
+          </p>
         </div>
-        {query && !destination && (
-          <div className="absolute z-10 top-14 left-3 w-80 max-w-[calc(100%-1.5rem)] bg-white rounded-xl shadow-lg overflow-hidden">
-            {suggestions.length ? suggestions.map((id) => (
-              <button key={id} className="block w-full text-left px-4 py-2 text-sm hover:bg-slate-100"
-                onClick={() => { setDestination(id); setQuery(NODES[id].label); }}>
-                📍 <b>{NODES[id].label}</b> <span className="text-slate-500">{NODES[id].sub}</span>
+
+        <div className="flex gap-2">
+          {[
+            { floor: 0, label: 'Floor 0 (Kitchen/OPD)' },
+            { floor: 1, label: 'Floor 1 (Wards A/B)' },
+            { floor: 2, label: 'Floor 2 (ICU/Doctors)' },
+          ].map((tab) => {
+            const hasStopOnFloor = stopSequence.some((s) => s.floor === tab.floor);
+            return (
+              <button
+                key={tab.floor}
+                onClick={() => setSelectedFloor(tab.floor)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 ${
+                  selectedFloor === tab.floor
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                {tab.label}
+                {hasStopOnFloor && (
+                  <span className="w-2 h-2 rounded-full bg-amber-400" title="Active Delivery Stop" />
+                )}
               </button>
-            )) : <p className="px-4 py-2 text-sm text-slate-500">No place found inside hospital</p>}
-          </div>
-        )}
-        <div className="absolute z-10 top-3 right-3 flex flex-col bg-white rounded-lg shadow-lg overflow-hidden">
-          <button className="px-3 py-1 text-lg" onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.25).toFixed(2)))} aria-label="Zoom in">+</button>
-          <button className="px-3 py-1 text-lg border-t" onClick={() => setZoom((z) => Math.max(0.75, +(z - 0.25).toFixed(2)))} aria-label="Zoom out">−</button>
-          <button className="px-3 py-1 border-t" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }} aria-label="Reset map">◎</button>
-        </div>
-        <div className="absolute z-10 bottom-3 left-3 flex gap-1">
-          {['All floors', 'Ground', 'Ward floor'].map((f) => (
-            <button key={f} onClick={() => setFloor(f)}
-              className={`px-3 py-1 rounded-full text-xs shadow ${floor === f ? 'bg-blue-600 text-white' : 'bg-white'}`}>{f}</button>
-          ))}
-          <button onClick={() => setBlueprint((b) => !b)}
-            className={`px-3 py-1 rounded-full text-xs shadow ${blueprint ? 'bg-slate-900 text-white' : 'bg-white'}`}>Blueprint</button>
-        </div>
-        {searched && (
-          <div className="absolute z-10 bottom-12 left-3 bg-white rounded-xl shadow-lg px-4 py-3 text-sm max-w-xs">
-            <b>🧭 Directions to {NODES[destination].label}</b>
-            <div className="text-blue-700 font-semibold">{searched.distance}s · {searched.path.map((n) => NODES[n].label).join(' → ')}</div>
-            <div className="text-slate-500 text-xs">Fastest indoor route · via corridors{elevatorNote(searched.path)}</div>
-          </div>
-        )}
-        <div
-          className="cursor-grab active:cursor-grabbing touch-none"
-          onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY, pan }; }}
-          onPointerMove={(e) => { if (drag.current) setPan({ x: drag.current.pan.x + e.clientX - drag.current.x, y: drag.current.pan.y + e.clientY - drag.current.y }); }}
-          onPointerUp={() => { drag.current = null; }}
-          onPointerLeave={() => { drag.current = null; }}
-          onWheel={(e) => setZoom((z) => Math.min(2.5, Math.max(0.75, +(z + (e.deltaY < 0 ? 0.1 : -0.1)).toFixed(2))))}
-          style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: 'center', filter: blueprint ? 'invert(0.92) hue-rotate(180deg)' : undefined }}
-        >
-      <svg
-        viewBox="0 0 920 580"
-        className="w-full h-auto rounded-xl border border-slate-300 bg-[#f8fafc]"
-        role="img"
-        aria-label="Indoor hospital layout map showing Dijkstra delivery route"
-      >
-        {/* Building shell */}
-        <rect x="15" y="25" width="890" height="530" rx="18" fill="#ffffff" stroke="#334155" strokeWidth="4" />
-        <text x="460" y="52" textAnchor="middle" fontSize="17" fontWeight="700" fill="#0f172a">
-          MediBite Hospital — Indoor Layout (Nepal)
-        </text>
-        <text x="460" y="72" textAnchor="middle" fontSize="12" fill="#64748b">
-          अस्पताल भित्रको नक्सा · Ground + Ward Floor · not a road map
-        </text>
-
-        {/* Corridor bands */}
-        <rect x="100" y="335" width="480" height="50" fill="#e2e8f0" opacity="0.65" />
-        <rect x="520" y="95" width="50" height="375" fill="#e2e8f0" opacity="0.65" />
-        <rect x="100" y="430" width="700" height="50" fill="#e2e8f0" opacity="0.45" />
-        <rect x="520" y="160" width="290" height="50" fill="#e2e8f0" opacity="0.45" />
-
-        {/* Decorative rooms */}
-        {DECOR.map((d) => (
-          <g key={d.text}>
-            <rect x={d.x} y={d.y} width={d.w} height={d.h} rx="10" fill={d.fill} stroke="#cbd5e1" strokeWidth="1.5" />
-            <text x={d.x + d.w / 2} y={d.y + d.h / 2 - 2} textAnchor="middle" fontSize="13" fontWeight="600" fill="#475569">{d.text}</text>
-            <text x={d.x + d.w / 2} y={d.y + d.h / 2 + 16} textAnchor="middle" fontSize="11" fill="#94a3b8">{d.sub}</text>
-          </g>
-        ))}
-
-        {/* Graph rooms */}
-        {Object.entries(NODES).map(([id, n]) => n.room && (
-          <rect
-            key={id}
-            x={n.room[0]} y={n.room[1]} width={n.room[2]} height={n.room[3]} rx="12"
-            fill={n.fill}
-            stroke={highlighted.has(id) ? routeColor : '#94a3b8'}
-            strokeWidth={highlighted.has(id) ? 3.5 : 1.5}
-            opacity={floor === 'All floors' || (floor === 'Ward floor') === ['WARD_A','WARD_B','ICU_WING'].includes(id) ? 1 : 0.25}
-          />
-        ))}
-
-        {/* All corridor edges Dijkstra searches */}
-        {EDGES.map(([from, to, weight, pts]) => {
-          const mid = pts[Math.floor(pts.length / 2)];
-          return (
-            <g key={`${from}-${to}`}>
-              <polyline points={toPoints(pts)} fill="none" stroke="#94a3b8" strokeWidth="2.5" strokeDasharray="5 7" />
-              <text x={mid[0] + 6} y={mid[1] - 6} fontSize="11" fill="#64748b">{weight}s</text>
-            </g>
-          );
-        })}
-
-        {/* Highlighted shortest path */}
-        {highlightSegments.map((pts, i) => (
-          <polyline
-            key={i}
-            points={toPoints(pts)}
-            fill="none"
-            stroke={routeColor}
-            strokeWidth="7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeDasharray={isDemoPreview ? '14 10' : undefined}
-            opacity="0.92"
-          />
-        ))}
-
-        {/* Node markers + labels */}
-        {Object.entries(NODES).map(([id, n]) => {
-          const active = highlighted.has(id);
-          return (
-            <g key={id} onClick={() => DESTINATIONS.includes(id) && setDestination(id)} style={{ cursor: DESTINATIONS.includes(id) ? 'pointer' : 'default' }}>
-              <circle
-                cx={n.x} cy={n.y} r={active ? 14 : 10}
-                fill={id === 'KITCHEN' ? '#dc2626' : active ? '#22c55e' : '#e2e8f0'}
-                stroke={active ? '#14532d' : '#475569'} strokeWidth="2.5"
-              />
-              <text x={n.x} y={n.y + 4} textAnchor="middle" fontSize="11" fontWeight="800" fill="#ffffff">
-                {id === 'KITCHEN' ? '🍳' : active ? '✓' : '•'}
-              </text>
-              <text x={n.x} y={n.y - 22} textAnchor="middle" fontSize="14" fontWeight="700" fill="#0f172a"
-                stroke="#ffffff" strokeWidth="3" paintOrder="stroke">{n.label}</text>
-              <text x={n.x} y={n.y + 30} textAnchor="middle" fontSize="11" fill="#64748b"
-                stroke="#ffffff" strokeWidth="3" paintOrder="stroke">{n.sub}</text>
-            </g>
-          );
-        })}
-
-        {/* Beds in wards / ICU */}
-        {[[70, 130], [150, 130], [70, 195], [150, 195], [705, 145], [790, 145], [705, 215], [790, 215], [480, 80], [560, 80]].map(([x, y], i) => (
-          <g key={i} opacity="0.55">
-            <rect x={x} y={y} width="42" height="18" rx="4" fill="#ffffff" stroke="#64748b" />
-            <rect x={x} y={y} width="12" height="18" rx="4" fill="#bfdbfe" stroke="#64748b" />
-          </g>
-        ))}
-
-        {/* North arrow + scale bar + legend */}
-        <g>
-          <circle cx="875" cy="70" r="20" fill="#ffffff" stroke="#94a3b8" />
-          <path d="M875 54 L883 78 L875 72 L867 78 Z" fill="#dc2626" />
-          <text x="875" y="50" textAnchor="middle" fontSize="12" fontWeight="800" fill="#0f172a">N</text>
-          <rect x="35" y="540" width="60" height="7" fill="#0f172a" />
-          <rect x="95" y="540" width="60" height="7" fill="#ffffff" stroke="#0f172a" />
-          <text x="35" y="535" fontSize="10" fill="#475569">0</text>
-          <text x="88" y="535" fontSize="10" fill="#475569">10m</text>
-          <text x="148" y="535" fontSize="10" fill="#475569">20m</text>
-        </g>
-
-        {/* Entrance */}
-        <rect x="415" y="545" width="90" height="12" fill="#16a34a" />
-        <text x="460" y="540" textAnchor="middle" fontSize="11" fontWeight="700" fill="#166534">MAIN ENTRANCE · मुख्य ढोका</text>
-      </svg>
+            );
+          })}
         </div>
       </div>
-      <p className="text-xs text-slate-500 mt-2">
-        Indoor hospital layout (Nepal) — rooms, corridors, elevator and wards inside the building, not roads.
-        Grey dashed = all corridor edges Dijkstra searches (seconds);{' '}
-        {isDemoPreview
-          ? 'orange dashed = demo preview shortest path Kitchen → Elevator A → Ward B (180s). Advance a delivery ticket to OutForDelivery to see its live route in green.'
-          : 'green = live shortest path chosen by Dijkstra through the hospital corridors.'}
-      </p>
+
+      <div className="bg-slate-950 rounded-lg border border-slate-800 overflow-hidden">
+        <div className="flex justify-end gap-1 p-2"><button className="px-2 bg-slate-800 rounded" onClick={() => setZoom((z) => Math.min(2, +(z + 0.25).toFixed(2)))}>+</button><button className="px-2 bg-slate-800 rounded" onClick={() => setZoom((z) => Math.max(0.75, +(z - 0.25).toFixed(2)))}>−</button><button className="px-2 bg-slate-800 rounded" onClick={() => setZoom(1)}>◎</button></div>
+        <svg viewBox="0 0 680 410" className="w-full h-72" style={{ transform: `scale(${zoom})`, transformOrigin: 'center' }}>
+          {(FLOOR_EDGES[selectedFloor] || []).map(([uId, vId], idx) => {
+            const u = MAP_NODES[uId];
+            const v = MAP_NODES[vId];
+            return (
+              <line
+                key={idx}
+                x1={u.x}
+                y1={u.y}
+                x2={v.x}
+                y2={v.y}
+                stroke="#334155"
+                strokeWidth="8"
+                strokeLinecap="round"
+              />
+            );
+          })}
+
+          {activeSegments.map(([a, b], idx) => (
+            <line
+              key={`active-${idx}`}
+              x1={a.x}
+              y1={a.y}
+              x2={b.x}
+              y2={b.y}
+              stroke="#10b981"
+              strokeWidth="5"
+              strokeDasharray="8 5"
+              strokeLinecap="round"
+            />
+          ))}
+
+          {floorNodes.map((node) => {
+            const stopNum = stopOrderMap[node.id];
+            const isOnPath = fullPath.includes(node.id);
+            const fill =
+              node.id === 'KITCHEN'
+                ? '#f59e0b'
+                : stopNum
+                ? '#10b981'
+                : isOnPath
+                ? '#0284c7'
+                : '#1e293b';
+
+            return (
+              <g key={node.id} transform={`translate(${node.x}, ${node.y})`}>
+                <circle
+                  r={stopNum || node.id === 'KITCHEN' ? 16 : 12}
+                  fill={fill}
+                  stroke={stopNum ? '#fef08a' : '#64748b'}
+                  strokeWidth="2.5"
+                />
+                <text
+                  textAnchor="middle"
+                  dy="4"
+                  fill="#ffffff"
+                  fontSize="10"
+                  fontWeight="bold"
+                >
+                  {stopNum ? `#${stopNum}` : node.id === 'KITCHEN' ? 'SRC' : node.type === 'elevator' ? 'LIFT' : ''}
+                </text>
+                <text
+                  textAnchor="middle"
+                  dy="29"
+                  fill="#cbd5e1"
+                  fontSize="10"
+                  fontWeight="500"
+                >
+                  {node.name}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      {stopSequence.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-slate-400 font-semibold">Optimal Drop Sequence:</span>
+          {stopSequence.map((stop, index) => (
+            <button
+              key={stop.id}
+              onClick={() => setSelectedFloor(stop.floor)}
+              className="px-2.5 py-1 rounded-md bg-emerald-950 border border-emerald-700 text-emerald-300 hover:bg-emerald-900"
+            >
+              #{index + 1} {stop.name} (Floor {stop.floor})
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

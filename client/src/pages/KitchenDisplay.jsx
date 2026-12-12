@@ -10,12 +10,12 @@ import { useSocket } from '../hooks/useSocket.js';
 export default function KitchenDisplay(){
   const {socket}=useSocket();
   const [queue,setQueue]=useState([]); const [route,setRoute]=useState(null);
-  const [loading,setLoading]=useState(true); const [msg,setMsg]=useState('');
+  const [loading,setLoading]=useState(true); const [liftBlocked,setLiftBlocked]=useState(false); const [msg,setMsg]=useState('');
   const load=useCallback(async()=>{
-    try{ const [q,r]=await Promise.all([kdsService.queue(),kdsService.route()]);
+    try{ const [q,r]=await Promise.all([kdsService.queue(),kdsService.route(liftBlocked)]);
       setQueue(q.data.queue); setRoute(r.data); }
     catch(e){ setMsg(errMsg(e)); } finally{ setLoading(false); }
-  },[]);
+  },[liftBlocked]);
   useEffect(()=>{load(); const t=setInterval(load,30000); return ()=>clearInterval(t);},[load]);
   useEffect(()=>{
     if(!socket) return;
@@ -34,7 +34,7 @@ export default function KitchenDisplay(){
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-5">
         {queue.map((o,i)=><TicketCard key={o._id} order={o} rank={i+1} onAdvance={advance}/>)}
       </div>
-      <DeliveryRoutePanel route={route}/>
+      <DeliveryRoutePanel route={route} liftBlocked={liftBlocked} onToggleLift={()=>setLiftBlocked(v=>!v)}/>
     </>}
   </KitchenLayout>);
 }

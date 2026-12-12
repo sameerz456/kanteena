@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ShoppingCart,Trash2,X } from 'lucide-react';
 import { formatCurrency } from '../../utils/format.js';
-const NODES=['WARD_A','WARD_B','ICU_WING','DOCTOR_CABIN_1','COUNTER_PICKUP'];
+const NODES=['COUNTER_PICKUP','EMERGENCY_ER','OPD_WING','WARD_A','WARD_B','DIAGNOSTICS_LAB','MATERNITY_WARD','ICU_WING','SURGICAL_WARD','DOCTOR_CABIN_1','DOCTOR_CABIN_2'];
 export default function CartDrawer({cart,setCart,onCheckout,placing}){
   const [orderType,setOrderType]=useState('delivery');
   const [destinationNode,setDestinationNode]=useState('WARD_B');
