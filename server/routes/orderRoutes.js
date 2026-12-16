@@ -8,6 +8,7 @@ import { mutationLimiter } from '../middleware/rateLimit.js';
 const r=Router();
 r.use(requireAuth);
 r.post('/',requireRole('patient','doctor','admin','customer','visitor'),mutationLimiter,validate(createOrderSchema),c.createOrder);
+r.post('/doctor-order',requireRole('doctor'),mutationLimiter,c.doctorOrder);
 r.get('/',c.listOrders);
 r.get('/:id',c.getOrder);
 r.patch('/:id/status',requireRole('kitchen','admin'),validate(updateStatusSchema),c.updateStatus);

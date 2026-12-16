@@ -81,7 +81,15 @@ export async function intake(doctor,patientId){
       if(m) for(const k of ['calories','protein','sugar','sodium']) totals[k]+=(m.nutritionVector[k]||0)*i.quantity;
     }
   }
-  return {patient:presentPatient(patient),totals,orders,lowIntakeAlerts:orders.filter(o=>o.lowIntakeAlert)};
+  const foodMap=new Map();
+  for(const o of orders) for(const i of o.items){
+    const m=map.get(String(i.menuItemId));
+    const cur=foodMap.get(i.name)||{name:i.name,quantity:0,calories:0,protein:0,sugar:0,sodium:0,spent:0};
+    cur.quantity+=i.quantity; cur.spent+=(i.unitPrice||0)*i.quantity;
+    if(m) for(const k of ['calories','protein','sugar','sodium']) cur[k]+=(m.nutritionVector[k]||0)*i.quantity;
+    foodMap.set(i.name,cur);
+  }
+  return {patient:presentPatient(patient),totals,orders,foodBreakdown:[...foodMap.values()],lowIntakeAlerts:orders.filter(o=>o.lowIntakeAlert)};
 }
 export async function createPatient(doctor,data){
   if(await User.findByLoginIdentifier(data.admissionId)) throw httpError(409,'CONFLICT','Admission ID already registered');
