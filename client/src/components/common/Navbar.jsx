@@ -21,10 +21,10 @@ export default function Navbar(){
             <span className="hidden sm:block text-left"><span className="block text-sm font-semibold leading-tight">{user.name}</span>
             <span className="block text-xs text-slate-500 capitalize leading-tight">{user.role} · {user.loginIdentifier}</span></span>
             <ChevronDown size={16}/></button>
-          <div className={`absolute right-0 mt-2 w-48 card !p-2 transition-all duration-150 ease-out origin-top-right ${open?'opacity-100 scale-100':'opacity-0 scale-95 pointer-events-none'}`}>
+          {open && <div className="absolute right-0 mt-2 w-48 card !p-2 z-50" data-no-gsap>
             <Link to={SETTINGS[user.role]||'/'} onClick={()=>setOpen(false)} className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 text-sm"><Settings size={16}/>Settings</Link>
             <button onClick={async()=>{setOpen(false);await logout();navigate('/login');}} className="flex w-full items-center gap-2 px-3 py-2 rounded-lg hover:bg-red-50 text-sm text-red-700"><LogOut size={16}/>Logout</button>
-          </div>
+          </div>}
         </div></div>
       : <div className="flex gap-2"><Link className="btn-ghost" to="/login">Sign in</Link><Link className="btn-primary" to="/signup">Sign up</Link></div>}
     </div></header>);

@@ -6,7 +6,7 @@ gsap.registerPlugin(ScrollTrigger);
 export function useGsapMotion(dep){
   useEffect(()=>{
     const ctx=gsap.context(()=>{
-      gsap.utils.toArray('.card,.bento>*').forEach((el,i)=>{
+      gsap.utils.toArray('.card:not([data-no-gsap]),.bento>*').forEach((el,i)=>{
         gsap.fromTo(el,{y:36,opacity:0,rotate:i%2?0.6:-0.6},
           {y:0,opacity:1,rotate:0,duration:.65,ease:'back.out(1.6)',
            scrollTrigger:{trigger:el,start:'top 92%',once:true}});
