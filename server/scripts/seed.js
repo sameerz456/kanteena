@@ -41,6 +41,25 @@ const menuData=[
 const menu=await MenuItem.insertMany(menuData);
 const khichdi=menu[0], jamun=menu[4];
 
+// Historical multi-item orders so Apriori can learn diet-safe pairings
+const byName=Object.fromEntries(menu.map(m=>[m.name,m]));
+const combos=[
+ ['Steamed Khichdi','Oats Porridge'],['Steamed Khichdi','Oats Porridge'],
+ ['Steamed Khichdi','Oats Porridge'],['Steamed Khichdi','Oats Porridge'],
+ ['Steamed Khichdi','Steamed Mo:Mo (10 pc)'],['Steamed Khichdi','Steamed Mo:Mo (10 pc)'],
+ ['Steamed Khichdi','Steamed Mo:Mo (10 pc)'],
+ ['Dal Bhat Tarkari Thali','Steamed Mo:Mo (10 pc)'],['Dal Bhat Tarkari Thali','Oats Porridge'],
+ ['Dal Bhat Tarkari Thali','Masala Chiya'],['Veg Thukpa','Masala Chiya'],['Chicken Chowmein','Masala Chiya'],
+];
+for(let i=0;i<combos.length;i++){
+  const items=combos[i].map(n=>{const m=byName[n];return{menuItemId:m._id,name:m.name,quantity:1,unitPrice:m.price,prepTimeMins:m.prepTimeMins};});
+  await Order.create({ticketNumber:'MB-HIST-'+String(i+1).padStart(3,'0'),userId:ramesh._id,customerRole:'patient',
+    orderType:'delivery',destinationNode:'WARD_B',bedLabel:'Bed 12',items,
+    totalAmount:items.reduce((a,x)=>a+x.unitPrice,0),roleUrgencyWeight:20,
+    maxPrepTimeMins:Math.max(...items.map(x=>x.prepTimeMins)),initialPriorityScore:30,
+    dietWarningBadge:'STRICT LOW SUGAR',status:'Completed',completedAt:new Date(Date.now()-(i+1)*86400000)});
+}
+
 // Genesis wallet entries (balance already set on user)
 for(const [user,amount] of [[doctor,1500],[ramesh,2000],[sita,1200]]){
   await WalletTransaction.recordTransaction({userId:user._id,type:'topup',amount,balanceAfter:amount,paymentChannel:'seed_genesis',remarks:'Genesis balance'});
