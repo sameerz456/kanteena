@@ -8,7 +8,7 @@ import { walletService } from '../services/walletService.js';
 import { kdsService } from '../services/kdsService.js';
 import { errMsg } from '../services/api.js';
 import { formatCurrency } from '../utils/format.js';
-export default function AdminDashboard(){
+export default function AdminDashboard({section='menu'}){
   const [items,setItems]=useState([]); const [users,setUsers]=useState([]);
   const [modalOpen,setModalOpen]=useState(false); const [editing,setEditing]=useState(null);
   const [audit,setAudit]=useState(null); const [msg,setMsg]=useState('');
@@ -31,7 +31,7 @@ export default function AdminDashboard(){
   return (<AdminLayout>
     {msg && <div className="card mb-4 !py-3 text-sm">{msg}</div>}
     <div className="grid lg:grid-cols-3 gap-5 items-start">
-      <section className="lg:col-span-2 card">
+      {section==='menu' && <section className="lg:col-span-2 card">
         <div className="flex justify-between items-center mb-3"><h2 className="font-bold">Menu management</h2>
         <button className="btn-primary" onClick={()=>{setEditing(null);setModalOpen(true);}}>Add item</button></div>
         <div className="overflow-auto"><table className="w-full text-sm"><thead><tr className="text-left text-slate-500"><th className="py-2">Name</th><th>Price</th><th>Stock</th><th>Sugar</th><th>Available</th><th></th></tr></thead>
@@ -39,8 +39,8 @@ export default function AdminDashboard(){
           <td>{formatCurrency(i.price)}</td><td>{i.stockCount}</td><td>{i.nutritionVector.sugar}g</td><td>{i.isAvailable?'Yes':'No'}</td>
           <td className="whitespace-nowrap"><button className="btn-ghost px-2 py-1 mr-1" onClick={()=>{setEditing(i);setModalOpen(true);}}>Edit</button>
           <button className="btn-ghost px-2 py-1 text-red-600" onClick={()=>remove(i)}>Hide</button></td></tr>)}</tbody></table></div>
-      </section>
-      <div className="space-y-5"><CashierTopUpPanel users={users} onTopUp={topUp}/><AuditLedgerTable users={users} onAudit={runAudit} audit={audit}/></div>
+      </section>}
+      <div className="space-y-5">{section==='cashier' && <CashierTopUpPanel users={users} onTopUp={topUp}/>}{section==='audit' && <AuditLedgerTable users={users} onAudit={runAudit} audit={audit}/>}</div>
     </div>
     <MenuFormModal open={modalOpen} item={editing} onClose={()=>setModalOpen(false)} onSave={saveMenu}/>
   </AdminLayout>);
