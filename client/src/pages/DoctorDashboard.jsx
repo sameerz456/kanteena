@@ -8,7 +8,7 @@ import { doctorService } from '../services/doctorService.js';
 import { errMsg } from '../services/api.js';
 import { useSocket } from '../hooks/useSocket.js';
 import AvatarUpload from '../components/common/AvatarUpload.jsx';
-export default function DoctorDashboard(){
+export default function DoctorDashboard({section='patients'}){
   const {socket}=useSocket();
   const [patients,setPatients]=useState([]); const [selected,setSelected]=useState(null);
   const [approvals,setApprovals]=useState([]); const [intake,setIntake]=useState(null); const [msg,setMsg]=useState('');
@@ -29,13 +29,15 @@ export default function DoctorDashboard(){
     try{ await doctorService.createPatient(reg); setMsg('Patient account created and assigned to you.'); setShowRegister(false); await load(); }
     catch(err){ setMsg(errMsg(err)); } };
   const decide=async(id,decision)=>{ try{ await doctorService.decide(id,decision); setMsg(`Order ${decision==='approve'?'approved — sent to kitchen':'rejected and refunded'}.`); await load(); }catch(e){ setMsg(errMsg(e)); } };
-  return (<DoctorLayout><div className="mb-4"><AvatarUpload/></div>
+  return (<DoctorLayout>
     {msg && <div className="card mb-4 !py-3 text-sm">{msg}</div>}
+    {(section==='patients'||section==='diet') && (
     <div className="grid lg:grid-cols-3 gap-5 items-start">
       <div><div className="flex items-center justify-between mb-3"><h2 className="font-bold">My patients</h2><button className="btn-primary text-sm" onClick={()=>setShowRegister(true)}>Register New Patient</button></div><PatientList patients={patients} selected={selected} onSelect={setSelected}/></div>
-      <div className="space-y-5"><DietProfileForm patient={selected} onSave={saveDiet}/><IntakeHistoryModal intake={intake}/></div>
-      <ApprovalQueue approvals={approvals} onDecide={decide}/>
-    </div>
+      {section==='diet' && <div className="space-y-5 lg:col-span-2"><DietProfileForm patient={selected} onSave={saveDiet}/><IntakeHistoryModal intake={intake}/></div>}
+    </div>)}
+    {section==='approvals' && <ApprovalQueue approvals={approvals} onDecide={decide}/>}
+    {section==='order' && <div className="card"><h2 className="font-bold mb-2">Order Meal for Patient</h2><p className="text-sm text-slate-600">Select a patient in My Patients, then order from their diet-safe menu. Restricted dishes need your approval in Approvals & Alerts.</p></div>}
     {showRegister && (<div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
       <form onSubmit={registerPatient} className="card max-w-md w-full space-y-3">
         <h3 className="font-bold text-lg">Register New Patient</h3>

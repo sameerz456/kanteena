@@ -1,2 +1,2 @@
 import DoctorDashboard from '../DoctorDashboard.jsx';
-export default function ApprovalsPage(){ return <DoctorDashboard/>; }
+export default function ApprovalsPage(){ return <DoctorDashboard section="approvals"/>; }
