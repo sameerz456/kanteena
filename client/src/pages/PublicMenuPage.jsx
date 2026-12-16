@@ -58,11 +58,11 @@ export default function PublicMenuPage(){
         <p className="mt-4 text-teal-50/90 max-w-sm">Browse dishes, prices and nutrition — no login needed. Patients see only what their doctor allows.</p>
         <Link to="/signup" className="btn mt-6 bg-white text-[#0F766E] font-semibold">Create customer account</Link>
       </div>
-      <div className="tile-mint"><p className="text-4xl font-extrabold font-display">{items.length||'—'}</p><p className="text-sm text-slate-600 mt-1">dishes on today’s menu</p></div>
-      <div className="tile-dark"><p className="text-sm text-slate-400">Kitchen queue</p><p className="font-display font-bold text-xl mt-1">Live SJF + Aging</p><p className="text-sm text-slate-400 mt-1">Shortest jobs first, nobody starves.</p></div>
-      <div className="tile-amber tile-wide"><p className="font-display font-bold text-xl">Doctor-set diet locks</p><p className="text-sm text-slate-600 mt-1">Sugar, sodium, texture, allergy and drug–food checks on every dish.</p></div>
-      <div className="tile-glass"><p className="font-display font-bold text-xl">Wallet + PIN</p><p className="text-sm text-slate-600 mt-1">Prepaid wallet, personal recovery PIN.</p></div>
-      <div className="tile-glass"><p className="font-display font-bold text-xl">Optimal tray</p><p className="text-sm text-slate-600 mt-1">0/1 Knapsack picks the safest combo.</p></div>
+      <div className="tile-mint flex flex-col justify-between"><span className="text-3xl">🍽️</span><p className="text-4xl font-extrabold font-display">{items.length||'—'}</p><p className="text-sm text-black/80 mt-1">dishes on today’s menu</p></div>
+      <div className="tile-dark flex flex-col justify-between"><span className="text-3xl">⚡</span><p className="text-sm text-white/85">Kitchen queue</p><p className="font-display font-bold text-xl mt-1">Live SJF + Aging</p><p className="text-sm text-white/85 mt-1">Shortest jobs first, nobody starves.</p></div>
+      <div className="tile-amber tile-wide flex flex-col justify-between"><span className="text-3xl">🩺</span><p className="font-display font-bold text-xl">Doctor-set diet locks</p><p className="text-sm text-black/80 mt-1">Sugar, sodium, texture, allergy and drug–food checks on every dish.</p></div>
+      <div className="tile-glass flex flex-col justify-between"><span className="text-3xl">👛</span><p className="font-display font-bold text-xl">Wallet + PIN</p><p className="text-sm text-black/80 mt-1">Prepaid wallet, personal recovery PIN.</p></div>
+      <div className="tile-glass tile-wide flex flex-col justify-between"><span className="text-3xl">🥗</span><p className="font-display font-bold text-xl">Optimal tray</p><p className="text-sm text-black/80 mt-1">0/1 Knapsack picks the safest combo.</p></div>
     </section>
     <h2 className="text-3xl font-bold mb-2">Hospital Menu</h2>
     <p className="text-slate-500 mb-6">Search, filter and sort — order after signing in.</p>
@@ -80,7 +80,7 @@ export default function PublicMenuPage(){
     <div className="flex flex-wrap gap-2 mb-6" role="group" aria-label="Filter by category">
       {categories.map(c=>(
         <button key={c} type="button" onClick={()=>setCategory(c)} aria-pressed={category===c}
-          className={`badge px-3 py-1.5 ${category===c?'bg-[#0D9488] text-white':'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+          className={`badge px-3 py-1.5 ${category===c?'bg-[#0D9488] text-white':'bg-slate-100 text-black/80 hover:bg-slate-200'}`}>
           {c}
         </button>
       ))}
@@ -121,7 +121,7 @@ export default function PublicMenuPage(){
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">{visible.map(i=>{
         const soldOut=i.isAvailable===false||i.stockCount===0;
         return (
-        <div key={i._id} className={`card ${soldOut?'opacity-60':''}`}>
+        <div key={i._id} className={`card flex flex-col h-full ${soldOut?'opacity-60':''}`}>
           {i.imageUrl ? <img src={assetUrl(i.imageUrl)} alt={i.name} className="h-32 w-full object-cover rounded-xl mb-3"/>
           : <div className="h-32 rounded-xl bg-[#ECFDF5] flex items-center justify-center mb-3"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#059669"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg></div>}
           <div className="flex justify-between"><h3 className="font-semibold">{i.name}</h3><span className="font-mono font-semibold">₹{i.price}</span></div>
@@ -129,14 +129,14 @@ export default function PublicMenuPage(){
           <div className="flex flex-wrap gap-1 mt-2 text-xs">
             <span className="badge bg-slate-100">{i.category}</span><span className="badge bg-[#ECFDF5] text-[#059669]">{i.texture}</span>
             <span className="badge bg-slate-100 font-mono">{i.nutritionVector.calories} kcal · P{i.nutritionVector.protein}g · Sugar {i.nutritionVector.sugar}g</span>
-            {(i.tags||[]).map(t=><span key={t} className="badge bg-[#FFFBEB] text-[#D97706]">{t}</span>)}
+            {(i.tags||[]).map(t=><span key={t} className="badge bg-[#FFD02E] text-black">{t.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())}</span>)}
             {soldOut && <span className="badge bg-[#FEF2F2] text-[#DC2626]">Sold out</span>}
           </div>
           {soldOut
-            ? <span className="btn w-full mt-4 bg-slate-100 text-slate-400 cursor-not-allowed" aria-disabled="true">Sold out</span>
-            : <Link to="/login" className="btn-primary w-full mt-4">Order</Link>}
+            ? <span className="btn w-full mt-4 bg-slate-100 text-white/85 cursor-not-allowed" aria-disabled="true">Sold out</span>
+            : <Link to="/login" className="btn-primary w-full mt-auto pt-2">Order</Link>}
         </div>);})}</div>
       </>
     )}
-  </main></div>);
+  </main><footer className="border-t-[3px] border-black bg-[#111] text-[#FFF6E5] mt-12"><div className="max-w-7xl mx-auto px-4 py-8 flex flex-wrap justify-between gap-4"><b>MediBite KDS</b><span className="text-sm">Food that follows the prescription · Hospital canteen, diet-aware</span></div></footer></div>);
 }
