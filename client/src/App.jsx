@@ -6,6 +6,10 @@ import LoginPage from './pages/LoginPage.jsx';
 import SignupPage from './pages/SignupPage.jsx';
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import AccountSettingsPage from './pages/AccountSettingsPage.jsx';
+import PatientLayout from './components/layout/PatientLayout.jsx';
+import DoctorLayout from './components/layout/DoctorLayout.jsx';
+import KitchenLayout from './components/layout/KitchenLayout.jsx';
+import AdminLayout from './components/layout/AdminLayout.jsx';
 import AdminStaffPage from './pages/AdminStaffPage.jsx';
 import PatientMenuPage from './pages/patient/PatientMenuPage.jsx';
 import DietPlanPage from './pages/patient/DietPlanPage.jsx';
@@ -36,23 +40,23 @@ export default function App(){ const loc=useLocation(); useGsapMotion(loc.pathna
     <Route path="/patient/diet-plan" element={P(['patient','visitor','customer'],<DietPlanPage/>)}/>
     <Route path="/patient/orders" element={P(['patient','visitor','customer'],<PatientOrdersPage/>)}/>
     <Route path="/patient/wallet" element={P(['patient','visitor','customer'],<PatientWalletPage/>)}/>
-    <Route path="/patient/settings" element={P(['patient','visitor','customer'],<AccountSettingsPage/>)}/>
+    <Route path="/patient/settings" element={P(['patient','visitor','customer'],<PatientLayout><AccountSettingsPage embedded/></PatientLayout>)}/>
     <Route path="/doctor" element={<Navigate to="/doctor/patients" replace/>}/>
     <Route path="/doctor/patients" element={P(['doctor'],<DoctorPatientsPage/>)}/>
     <Route path="/doctor/diet-planner" element={P(['doctor'],<DietPlannerPage/>)}/>
     <Route path="/doctor/order-meal" element={P(['doctor'],<OrderMealPage/>)}/>
     <Route path="/doctor/approvals" element={P(['doctor'],<ApprovalsPage/>)}/>
-    <Route path="/doctor/settings" element={P(['doctor'],<AccountSettingsPage/>)}/>
+    <Route path="/doctor/settings" element={P(['doctor'],<DoctorLayout><AccountSettingsPage embedded/></DoctorLayout>)}/>
     <Route path="/kitchen" element={<Navigate to="/kitchen/queue" replace/>}/>
     <Route path="/kitchen/queue" element={P(['kitchen','admin'],<KitchenQueuePage/>)}/>
     <Route path="/kitchen/deliveries" element={P(['kitchen','admin'],<WardDeliveriesPage/>)}/>
-    <Route path="/kitchen/settings" element={P(['kitchen','admin'],<AccountSettingsPage/>)}/>
+    <Route path="/kitchen/settings" element={P(['kitchen','admin'],<KitchenLayout><AccountSettingsPage embedded/></KitchenLayout>)}/>
     <Route path="/admin" element={<Navigate to="/admin/menu" replace/>}/>
     <Route path="/admin/staff" element={P(['admin'],<AdminStaffPage/>)}/>
     <Route path="/admin/menu" element={P(['admin'],<AdminMenuPage/>)}/>
     <Route path="/admin/cashier" element={P(['admin'],<CashierPage/>)}/>
     <Route path="/admin/audit" element={P(['admin'],<AuditPage/>)}/>
-    <Route path="/admin/settings" element={P(['admin'],<AccountSettingsPage/>)}/>
+    <Route path="/admin/settings" element={P(['admin'],<AdminLayout><AccountSettingsPage embedded/></AdminLayout>)}/>
     <Route path="/unauthorized" element={<UnauthorizedPage/>}/>
     <Route path="*" element={<NotFoundPage/>}/>
   </Routes>);

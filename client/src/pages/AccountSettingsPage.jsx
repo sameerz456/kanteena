@@ -5,13 +5,13 @@ import AvatarUpload from '../components/common/AvatarUpload.jsx';
 import api from '../services/api.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { errMsg } from '../services/api.js';
-export default function AccountSettingsPage(){
+export default function AccountSettingsPage({embedded=false}){
   const {user,logout}=useAuth(); const navigate=useNavigate();
   const [f,setF]=useState({currentPassword:'',newPassword:'',confirmPassword:''}); const [msg,setMsg]=useState('');
   const change=async(e)=>{ e.preventDefault();
     if(f.newPassword!==f.confirmPassword){ setMsg('New passwords do not match'); return; }
     try{ await api.patch('/auth/change-password',{currentPassword:f.currentPassword,newPassword:f.newPassword}); setMsg('Password/PIN changed successfully.'); }catch(err){ setMsg(errMsg(err)); } };
-  return (<div className="min-h-screen"><Navbar/><main className="max-w-3xl mx-auto px-4 py-8 space-y-5">
+  return (<div className={embedded?"":"min-h-screen"}>{!embedded && <Navbar/>}<main className="max-w-3xl mx-auto px-4 py-8 space-y-5">
     <h1 className="text-2xl font-bold">Account Settings</h1>
     <AvatarUpload/>
     <form onSubmit={change} className="card space-y-3"><h2 className="font-bold">Change password</h2>
