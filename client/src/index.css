@@ -1,11 +1,30 @@
 @tailwind base; @tailwind components; @tailwind utilities;
-body{@apply bg-[#F8FAFC] text-slate-900 antialiased font-sans;}
-h1,h2,h3{@apply font-display;}
-.card{@apply bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5;}
-.btn{@apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 font-medium transition disabled:opacity-50;}
-.btn-primary{@apply btn bg-[#0D9488] text-white hover:bg-[#0F766E];}
-.btn-ghost{@apply btn bg-white border border-slate-300 hover:bg-slate-100;}
-.input{@apply w-full rounded-xl border border-slate-300 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-[#0D9488];}
+/* MediBite bento design system — Dribbble/Awwwards-inspired: asymmetric tiles,
+   oversized display type, gradient mesh, glass surfaces, soft depth. */
+body{@apply bg-[#F4F7F5] text-slate-900 antialiased font-sans;}
+h1,h2,h3{@apply font-display tracking-tight;}
+.card{@apply bg-white/90 backdrop-blur rounded-[1.75rem] border border-white shadow-[0_8px_30px_rgba(13,60,50,0.08)] p-5 transition duration-300 hover:shadow-[0_16px_40px_rgba(13,60,50,0.14)] hover:-translate-y-0.5;}
+.btn{@apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 font-medium transition duration-300 disabled:opacity-50;}
+.btn-primary{@apply btn bg-gradient-to-r from-[#0D9488] to-[#059669] text-white shadow-lg shadow-teal-600/25 hover:shadow-teal-600/40 hover:-translate-y-0.5;}
+.btn-ghost{@apply btn bg-white/80 backdrop-blur border border-slate-200 hover:bg-white;}
+.input{@apply w-full rounded-2xl border border-slate-200 px-4 py-2.5 bg-white/90 focus:outline-none focus:ring-2 focus:ring-[#0D9488] transition;}
 .label{@apply block text-sm font-medium text-slate-700 mb-1;}
 .badge{@apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;}
 .font-mono,.tabular{@apply tabular-nums;}
+.bento{display:grid;gap:1rem;grid-template-columns:repeat(4,1fr);}
+.bento>*{@apply rounded-[1.75rem] p-6 overflow-hidden relative;}
+@media(max-width:900px){.bento{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:560px){.bento{grid-template-columns:1fr;}}
+.tile-hero{grid-column:span 2;grid-row:span 2;background:linear-gradient(140deg,#06281F,#0F766E 55%,#14B8A6);color:#fff;}
+.tile-wide{grid-column:span 2;}
+.tile-dark{background:#0B1120;color:#E2E8F0;}
+.tile-mint{background:linear-gradient(140deg,#ECFDF5,#D1FAE5);}
+.tile-amber{background:linear-gradient(140deg,#FFFBEB,#FEF3C7);}
+.tile-glass{background:rgba(255,255,255,.65);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.8);}
+.mesh{background:
+ radial-gradient(600px 300px at 10% 0%,rgba(20,184,166,.25),transparent 60%),
+ radial-gradient(500px 260px at 90% 10%,rgba(245,158,11,.18),transparent 60%),
+ radial-gradient(700px 400px at 50% 110%,rgba(5,150,105,.16),transparent 60%);}
+.display-xl{font-size:clamp(2.4rem,6vw,4.5rem);line-height:1.02;font-weight:800;letter-spacing:-0.03em;}
+.reveal{animation:reveal .7s cubic-bezier(.22,1,.36,1) both;}
+@keyframes reveal{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}

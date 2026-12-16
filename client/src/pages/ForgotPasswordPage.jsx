@@ -25,7 +25,7 @@ export default function ForgotPasswordPage(){
         {error && <div className="bg-[#FEF2F2] text-[#DC2626] rounded-xl px-3 py-2 text-sm">{error}</div>}
         <form onSubmit={submit} className="space-y-3">
           <label><span className="label">Email / Staff ID / Admission ID</span><input required className="input" value={f.identifier} onChange={set('identifier')}/></label>
-          <label><span className="label">Your Personal Recovery PIN (4–6 digits)</span>type="password" <input required maxLength={6} inputMode="numeric" pattern="[0-9]{4,6}" type="password" type="password" className="input font-mono" value={f.recoveryPin} onChange={set('recoveryPin')}/></label>
+          <label><span className="label">Your Personal Recovery PIN (4–6 digits)</span><input required maxLength={6} inputMode="numeric" pattern="[0-9]{4,6}" type="password" className="input font-mono" value={f.recoveryPin} onChange={set('recoveryPin')}/></label>
           <label><span className="label">New Password</span><input required type="password" className="input" value={f.newPassword} onChange={set('newPassword')}/></label>
           <label><span className="label">Confirm New Password</span><input required type="password" className="input" value={f.confirmPassword} onChange={set('confirmPassword')}/></label>
           <button className="btn-primary w-full">Recover password</button>
