@@ -1,4 +1,5 @@
-import { Routes,Route,Navigate } from 'react-router-dom';
+import { Routes,Route,Navigate,useLocation } from 'react-router-dom';
+import { useGsapMotion } from './hooks/useGsap.js';
 import ProtectedRoute from './components/common/ProtectedRoute.jsx';
 import PublicMenuPage from './pages/PublicMenuPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -23,7 +24,7 @@ import AuditPage from './pages/admin/AuditPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import UnauthorizedPage from './pages/UnauthorizedPage.jsx';
 const P=(roles,el)=><ProtectedRoute roles={roles}>{el}</ProtectedRoute>;
-export default function App(){
+export default function App(){ const loc=useLocation(); useGsapMotion(loc.pathname);
   return (<Routes>
     <Route path="/" element={<PublicMenuPage/>}/>
     <Route path="/menu" element={<PublicMenuPage/>}/>
