@@ -2,7 +2,7 @@ import mongoose, { trusted } from 'mongoose';
 const menuItemSchema=new mongoose.Schema({
   name:{type:String,required:true,trim:true},
   description:{type:String,default:''},
-  category:{type:String,enum:['Breakfast','Main Course','Therapeutic / Diet','Beverages','Snacks'],required:true},
+  category:{type:String,enum:['Breakfast','Main Course','Therapeutic / Diet','Beverages','Snacks','Nepali Thali','Nepali Snacks','Nepali Main','Dessert','Drinks'],required:true},
   price:{type:Number,min:0,required:true},
   prepTimeMins:{type:Number,min:1,required:true},
   stockCount:{type:Number,min:0,default:0},
